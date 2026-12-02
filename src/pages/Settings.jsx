@@ -17,7 +17,12 @@ const FONT_SIZES = [
   { key: 'default', label: 'Default' },
   { key: 'large', label: 'Large' }
 ];
-const HOME_SECTION_LABELS = { myClubs: 'My clubs', browseClubs: 'Recommended clubs' };
+const HOME_SECTION_LABELS = {
+  myClubs: 'Your clubs',
+  pendingMine: 'Waiting for approval',
+  browseClubs: 'Recommended for you',
+  calendar: 'Club calendar'
+};
 
 const BACKGROUND_MODES = [
   { key: 'off', label: 'Off' },
@@ -26,7 +31,7 @@ const BACKGROUND_MODES = [
 ];
 export default function Settings() {
   const { currentUser, profile } = useAuth();
-  const { settings, updateSettings, moveHomeSection, backgroundImages } = useSettings();
+  const { settings, updateSettings, moveHomeSection, resetHomeLayout, backgroundImages } = useSettings();
   const [bgUploading, setBgUploading] = useState(false);
   const [bgError, setBgError] = useState(null);
   // Compresses each file in the browser before saving it (see services/background.js).
@@ -225,8 +230,10 @@ export default function Settings() {
         )}
       </section>
       <section className="detail-section">
-        <h2>Home page layout</h2>
-        <p className="page-subtitle"></p>
+        <h2>Clubs page layout</h2>
+        <p className="page-subtitle">
+          The order of the sections on your Clubs page. You can also drag them there by the handle next to each title.
+        </p>
         {settings.homeLayout.map((key, i) => (
           <div key={key} className="member-row">
             <span>{HOME_SECTION_LABELS[key] || key}</span>
@@ -252,6 +259,11 @@ export default function Settings() {
             </div>
           </div>
         ))}
+        <div className="form-actions">
+          <button type="button" className="secondary" onClick={resetHomeLayout}>
+            Reset layout
+          </button>
+        </div>
       </section>
     </div>
   );

@@ -46,8 +46,11 @@ export function SettingsProvider({ children }) {
     [order[i], order[j]] = [order[j], order[i]];
     updateSettings({ homeLayout: order });
   }
+  function resetHomeLayout() {
+    updateSettings({ homeLayout: [...DEFAULT_SETTINGS.homeLayout] });
+  }
   return (
-    <SettingsContext.Provider value={{ settings, updateSettings, moveHomeSection, backgroundImages }}>
+    <SettingsContext.Provider value={{ settings, updateSettings, moveHomeSection, resetHomeLayout, backgroundImages }}>
       {children}
     </SettingsContext.Provider>
   );
