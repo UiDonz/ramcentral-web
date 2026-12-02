@@ -19,6 +19,7 @@ const FONT_SIZES = [
 ];
 const HOME_SECTION_LABELS = {
   myClubs: 'Your clubs',
+  myRsvps: 'Your RSVPs',
   pendingMine: 'Waiting for approval',
   browseClubs: 'Recommended for you',
   calendar: 'Club calendar'
@@ -82,7 +83,7 @@ export default function Settings() {
       <h1>Settings</h1>
       <p className="page-subtitle">
         These preferences are saved to your account{profile?.name ? `, ${profile.name}` : ''} - they follow
-        you to any device you sign in on, and apply across every page in RamCentral.{' '}
+        you to any device you sign in on, and apply across every page in RamConnect.{' '}
       </p>
       <section className="detail-section">
         <h2>Appearance</h2>
@@ -139,7 +140,7 @@ export default function Settings() {
       <section className="detail-section">
         <h2>Background</h2>
         <p className="page-subtitle">
-          Upload your own photos to show behind every page in RamCentral - pick one as a static backdrop, or
+          Upload your own photos to show behind every page in RamConnect - pick one as a static backdrop, or
           let a chosen few slowly fade between each other. This only ever changes the background - nothing
           else on the page moves or changes.
         </p>

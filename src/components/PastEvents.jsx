@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { getSemester, formatEventDate, semestersAgo, semestersAgoLabel } from '../utils/semester';
+import { isCancelled } from '../services/events';
+import CheckInPanel from './CheckInPanel';
 // How many semester groups show before the "Show older events" button.
 const VISIBLE_GROUPS = 2;
 // events: past events, newest first (listenToPastClubEvents already sorts
@@ -9,7 +11,11 @@ const VISIBLE_GROUPS = 2;
 // as something this club actually ran.
 // The section starts collapsed; opening it shows a search box that matches
 // the title, place, description, semester or date.
-export default function PastEvents({ events }) {
+// Each past event shows how many people checked in; officers can open the attendance list
+// (and download it) from there.
+export default function PastEvents({ events: allEvents, isOfficer = false }) {
+  const events = useMemo(() => allEvents.filter((ev) => !isCancelled(ev)), [allEvents]);
+  const [attendanceFor, setAttendanceFor] = useState(null);
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [search, setSearch] = useState('');
@@ -88,6 +94,22 @@ export default function PastEvents({ events }) {
                       <h4>{ev.title}</h4>
                       <p className="past-event-date">{formatEventDate(ev.dateTime)}</p>
                       {ev.location && <p className="past-event-location">{ev.location}</p>}
+                      {(ev.checkedInCount > 0 || isOfficer) && (
+                        isOfficer ? (
+                          <button
+                            type="button"
+                            className="link-button past-event-attended"
+                            onClick={() => setAttendanceFor(attendanceFor === ev.id ? null : ev.id)}
+                          >
+                            {ev.checkedInCount || 0} attended
+                          </button>
+                        ) : (
+                          <p className="past-event-attended">{ev.checkedInCount} attended</p>
+                        )
+                      )}
+                      {isOfficer && attendanceFor === ev.id && (
+                        <CheckInPanel event={ev} onClose={() => setAttendanceFor(null)} />
+                      )}
                     </div>
                   ))}
                 </div>

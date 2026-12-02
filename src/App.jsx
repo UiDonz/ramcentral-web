@@ -20,6 +20,7 @@ import Profile from './pages/Profile';
 import News from './pages/News';
 import AdminDashboard from './pages/AdminDashboard';
 import Settings from './pages/Settings';
+import CheckIn from './pages/CheckIn';
 import './styles/app.css';
 
 // The sidebar only makes sense once someone's signed in - Login/Signup
@@ -27,6 +28,15 @@ function AppShell() {
   const { currentUser, profile } = useAuth();
   const location = useLocation();
   const isAuthPage = location.pathname === '/login' || location.pathname === '/signup';
+  // Scanning an event's check-in QR code while signed out: remember the link so Login can
+  // send them straight back to it after they sign in.
+  if (!currentUser && location.pathname.startsWith('/checkin/')) {
+    try {
+      sessionStorage.setItem('rc-after-login', location.pathname + location.search);
+    } catch {
+      // storage blocked - they'll just land on the home page after signing in
+    }
+  }
   // After a successful sign-in/sign-up the auth page zooms out; the app then
   // zooms in once (see utils/authZoom.js). Layout effect so there's no flash.
   const [zoomIn, setZoomIn] = useState(false);
@@ -123,6 +133,8 @@ function AppShell() {
             {/* Appearance (theme/accent/font size) + Home layout reorder -
                 open to any signed-in user, same as Profile. */}
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+          {/* Where an event's check-in QR code leads (pages/CheckIn.jsx). */}
+          <Route path="/checkin/:eventId" element={<ProtectedRoute><CheckIn /></ProtectedRoute>} />
           {/* Staff/Super Admin Command Center - StaffRoute redirects any
              signed-in non-faculty account back to / rather than /login,
              since they ARE authenticated, just not authorized here. */}

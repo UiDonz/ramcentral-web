@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { collectionGroup, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
-import { listenToUpcomingEvents } from '../services/events';
+import { listenToUpcomingEvents, isCancelled } from '../services/events';
+import { isStaff } from '../services/rbac';
+import EventRsvp from '../components/EventRsvp';
+import useMyRsvps from '../hooks/useMyRsvps';
 import { listenToClubs } from '../services/clubs';
 import { cardThemeClass, cardThemeStyle } from '../data/cardThemes';
 import CardThemeIcon from '../components/CardThemeIcon';
@@ -21,7 +24,9 @@ function timeLabel(ev) {
 }
 
 export default function Events() {
-  const { currentUser } = useAuth();
+  const { currentUser, profile } = useAuth();
+  const navigate = useNavigate();
+  const myRsvps = useMyRsvps();
   const [events, setEvents] = useState([]);
   const [clubs, setClubs] = useState([]);
   const [myClubIds, setMyClubIds] = useState(new Set());
@@ -30,10 +35,13 @@ export default function Events() {
   const scope = settings.eventsScope === 'mine' ? 'mine' : 'all';
   const setScope = (value) => updateSettings({ eventsScope: value });
 
+  // Public events, plus members-only events from the clubs you're in (Staff see all).
+  const staff = isStaff(profile);
+  const memberKey = [...myClubIds].sort().join(',');
   useEffect(() => {
-    const unsub = listenToUpcomingEvents(setEvents);
+    const unsub = listenToUpcomingEvents(setEvents, { memberClubIds: memberKey ? memberKey.split(',') : [], isStaff: staff });
     return unsub;
-  }, []);
+  }, [memberKey, staff]);
 
   useEffect(() => {
     const unsub = listenToClubs(setClubs);
@@ -57,7 +65,9 @@ export default function Events() {
   }, [currentUser]);
 
   const clubNames = new Map(clubs.map((c) => [c.id, c.name]));
-  const shown = scope === 'mine' ? events.filter((ev) => myClubIds.has(ev.clubId)) : events;
+  // A cancelled event only stays on the page for people who had RSVP'd to it.
+  const visible = events.filter((ev) => !isCancelled(ev) || myRsvps.has(ev.id));
+  const shown = scope === 'mine' ? visible.filter((ev) => myClubIds.has(ev.clubId)) : visible;
 
   return (
     <div className="page">
@@ -95,10 +105,18 @@ export default function Events() {
 
       <div className="club-grid">
         {shown.map((ev) => (
-          <Link
+          // The card opens the club page, except when you click its RSVP controls.
+          <div
             key={ev.id}
-            to={`/clubs/${ev.clubId}`}
-            className={`club-card${cardThemeClass(ev.background)}`}
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              if (!e.target.closest('button, a, .event-who')) navigate(`/clubs/${ev.clubId}`);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.target === e.currentTarget) navigate(`/clubs/${ev.clubId}`);
+            }}
+            className={`club-card event-list-card${cardThemeClass(ev.background)}${isCancelled(ev) ? ' is-cancelled' : ''}`}
             style={cardThemeStyle(ev.background)}
           >
             <CardThemeIcon themeId={ev.background} />
@@ -115,7 +133,8 @@ export default function Events() {
             </p>
             {ev.description && <p className="club-card-desc">{ev.description}</p>}
             {myClubIds.has(ev.clubId) && <span className="badge">Your club</span>}
-          </Link>
+            <EventRsvp event={ev} />
+          </div>
         ))}
       </div>
     </div>

@@ -27,7 +27,6 @@ import {
  listenToPastClubEvents,
  createEvent,
  updateEvent,
- rsvpToEvent,
  cancelEvent
 } from '../services/events';
 
@@ -52,6 +51,11 @@ import {
   listenToClubRoomBookings
 } from '../services/admin';
 import ClubChat from '../components/ClubChat';
+import EventRsvp from '../components/EventRsvp';
+import CheckInPanel from '../components/CheckInPanel';
+import EventAccessFields from '../components/EventAccessFields';
+import useMyRsvps from '../hooks/useMyRsvps';
+import { isCancelled } from '../services/events';
 import ClubPaperworkPanel from '../components/paperwork/ClubPaperworkPanel';
 import PastEvents from '../components/PastEvents';
 import { CARD_THEMES, cardThemeClass, cardThemeStyle } from '../data/cardThemes';
@@ -82,7 +86,9 @@ export default function ClubDetail() {
   const [events, setEvents] = useState([]);
   const [pastEvents, setPastEvents] = useState([]);
   const [announcementForm, setAnnouncementForm] = useState({ title: '', body: '' });
-  const [eventForm, setEventForm] = useState({ title: '', description: '', location: '', dateTime: '', background: '' });
+  const EMPTY_EVENT = { title: '', description: '', location: '', dateTime: '', background: '', visibility: 'public', capacity: '' };
+  const [eventForm, setEventForm] = useState(EMPTY_EVENT);
+  const [checkinEventId, setCheckinEventId] = useState(null); // event whose check-in panel is open
   const [tab, setTab] = useState('overview');
   const [spend, setSpend] = useState([]);
   const [editingEvent, setEditingEvent] = useState(null); // { id, title, description, location, dateTime, background }
@@ -125,16 +131,20 @@ export default function ClubDetail() {
     return unsub;
   }, [clubId]);
 
+  // Members-only events are only loaded for the club's approved members (and Staff);
+  // everyone else asks for the public ones (firestore.rules allows nothing else).
+  const seesAllEvents = myMembership?.status === 'approved' || isStaff(profile);
+  const myRsvps = useMyRsvps();
   useEffect(() => {
     const unsub = listenToClubEvents(clubId, setEvents, (err) =>
-      setEventsLoadError(`${err.code || 'error'}: ${err.message}`)
+      setEventsLoadError(`${err.code || 'error'}: ${err.message}`), seesAllEvents
     );
     return unsub;
- }, [clubId]);
+ }, [clubId, seesAllEvents]);
  useEffect(() => {
- const unsub = listenToPastClubEvents(clubId, setPastEvents);
+ const unsub = listenToPastClubEvents(clubId, setPastEvents, undefined, seesAllEvents);
  return unsub;
- }, [clubId]);
+ }, [clubId, seesAllEvents]);
  useEffect(() => {
  if (!currentUser) return;
  getMembership(clubId, currentUser.uid).then(setMyMembership);
@@ -246,7 +256,10 @@ export default function ClubDetail() {
   async function handlePostAnnouncement(e) {
     e.preventDefault();
     if (!announcementForm.title || !announcementForm.body) return;
-    await postAnnouncement(clubId, currentUser.uid, announcementForm.title, announcementForm.body);
+    await postAnnouncement(clubId, currentUser.uid, announcementForm.title, announcementForm.body, {
+      name: profile?.name,
+      role: CLUB_ROLE_LABELS[myMembership?.role] || ''
+    });
     setAnnouncementForm({ title: '', body: '' });
   }
 
@@ -256,7 +269,7 @@ export default function ClubDetail() {
     ['president', 'co_president', 'vice_president'].includes(myMembership?.role);
 
   async function handleCancelEvent(ev) {
-    if (!window.confirm(`Cancel "${ev.title}"? This removes it for everyone.`)) return;
+    if (!window.confirm(`Cancel "${ev.title}"? People who RSVP'd will see it marked Cancelled; it disappears for everyone else.`)) return;
     try {
       await cancelEvent(ev.id);
       setEventMessage({ type: 'ok', text: 'Event cancelled.' });
@@ -273,7 +286,7 @@ export default function ClubDetail() {
     }
     try {
       await createEvent({ clubId, createdBy: currentUser.uid, ...eventForm });
-      setEventForm({ title: '', description: '', location: '', dateTime: '', background: '' });
+      setEventForm(EMPTY_EVENT);
       setEventMessage({ type: 'ok', text: 'Event created.' });
     } catch (err) {
       setEventMessage({ type: 'error', text: `Couldn't create the event: ${err.message}` });
@@ -288,7 +301,9 @@ export default function ClubDetail() {
       description: ev.description || '',
       location: ev.location || '',
       dateTime: toDateTimeValue(ev.dateTime),
-      background: ev.background || ''
+      background: ev.background || '',
+      visibility: ev.visibility || 'public',
+      capacity: ev.capacity ? String(ev.capacity) : ''
     });
   }
 
@@ -610,6 +625,7 @@ export default function ClubDetail() {
               location={eventForm.location}
               onChange={(background) => setEventForm((f) => ({ ...f, background }))}
             />
+            <EventAccessFields value={eventForm} onChange={(patch) => setEventForm((f) => ({ ...f, ...patch }))} />
             <button type="submit">Create event</button>
             {eventMessage && (
               <p className={eventMessage.type === 'error' ? 'form-error' : 'form-success'}>
@@ -623,7 +639,7 @@ export default function ClubDetail() {
           <p className="form-error">Couldn't load this club's events ({eventsLoadError})</p>
         )}
         {!eventsLoadError && events.length === 0 && <p className="empty-state">No upcoming events.</p>}
-        {events.map((ev) =>
+        {events.filter((ev) => !isCancelled(ev) || isOfficer || myRsvps.has(ev.id)).map((ev) =>
           editingEvent && editingEvent.id === ev.id ? (
             <form key={ev.id} onSubmit={handleSaveEvent} className="inline-form">
               <input
@@ -652,6 +668,7 @@ export default function ClubDetail() {
                 location={editingEvent.location}
                 onChange={(background) => setEditingEvent((f) => ({ ...f, background }))}
               />
+              <EventAccessFields value={editingEvent} onChange={(patch) => setEditingEvent((f) => ({ ...f, ...patch }))} />
               <div className="form-actions">
                 <button type="submit">Save changes</button>
                 <button type="button" className="secondary" onClick={() => setEditingEvent(null)}>
@@ -660,29 +677,38 @@ export default function ClubDetail() {
               </div>
             </form>
           ) : (
-          <div key={ev.id} className={`event-card${cardThemeClass(ev.background)}`} style={cardThemeStyle(ev.background)}>
+          <div key={ev.id} className={`event-card${cardThemeClass(ev.background)}${isCancelled(ev) ? ' is-cancelled' : ''}`} style={cardThemeStyle(ev.background)}>
             <CardThemeIcon themeId={ev.background} />
             <h3>{ev.title}</h3>
             <p>{new Date(ev.dateTime.seconds ? ev.dateTime.seconds * 1000 : ev.dateTime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
             {ev.location && <p>{ev.location}</p>}
-            {isApprovedMember && (
-              <button className="secondary" onClick={() => rsvpToEvent(ev.id, currentUser.uid)}>RSVP</button>
+            {ev.description && <p className="event-card-desc">{ev.description}</p>}
+            <EventRsvp event={ev} />
+            {!isCancelled(ev) && (isOfficer || canCancelEvents) && (
+              <div className="event-officer-actions">
+                {isOfficer && (
+                  <button className="secondary" onClick={() => setCheckinEventId(checkinEventId === ev.id ? null : ev.id)}>
+                    Check-in
+                  </button>
+                )}
+                {isOfficer && (
+                  <button className="secondary" onClick={() => startEditEvent(ev)}>
+                    Edit
+                  </button>
+                )}
+                {canCancelEvents && (
+                  <button className="secondary" onClick={() => handleCancelEvent(ev)}>
+                    Cancel event
+                  </button>
+                )}
+              </div>
             )}
-            {isOfficer && (
-              <button className="secondary" style={{ marginLeft: '0.6em' }} onClick={() => startEditEvent(ev)}>
-                Edit
-              </button>
-            )}
-            {canCancelEvents && (
-              <button className="secondary" style={{ marginLeft: '0.6em' }} onClick={() => handleCancelEvent(ev)}>
-                Cancel event
-              </button>
-            )}
+            {isOfficer && checkinEventId === ev.id && <CheckInPanel event={ev} onClose={() => setCheckinEventId(null)} />}
           </div>
           ))}
   </section>
   <section className="detail-section">
-  <PastEvents events={pastEvents} />
+  <PastEvents events={pastEvents} isOfficer={isOfficer} />
   </section>
   </>)}
 
@@ -921,6 +947,7 @@ export default function ClubDetail() {
       clubName={club.name}
       uid={currentUser.uid}
       name={profile?.name}
+      isOfficer={isOfficer}
     />
   </section>
 )}

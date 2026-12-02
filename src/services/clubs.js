@@ -14,7 +14,8 @@ import {
   serverTimestamp,
   increment,
   onSnapshot,
-  collectionGroup
+  collectionGroup,
+  writeBatch
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { assertPermission, canAssignRole, isStaff, CLUB_ROLE_LABELS } from './rbac';
@@ -399,13 +400,24 @@ export function listenToAnnouncements(clubId, callback) {
   });
 }
 
-export async function postAnnouncement(clubId, authorId, title, body) {
-  await addDoc(collection(db, 'clubs', clubId, 'announcements'), {
+// Posts the announcement on the club page AND drops a matching card into the club chat
+// (message id 'ann_<announcementId>', type 'announcement'), in one batch so you never get one
+// without the other. author = { name, role } for the chat card's "Jordan Rivera, President" line.
+export async function postAnnouncement(clubId, authorId, title, body, author = {}) {
+  const annRef = doc(collection(db, 'clubs', clubId, 'announcements'));
+  const batch = writeBatch(db);
+  batch.set(annRef, { title, body, authorId, createdAt: serverTimestamp() });
+  batch.set(doc(db, 'clubs', clubId, 'messages', `ann_${annRef.id}`), {
+    type: 'announcement',
+    announcementId: annRef.id,
     title,
-    body,
+    text: body,
     authorId,
+    authorName: author.name || 'An officer',
+    authorRole: author.role || '',
     createdAt: serverTimestamp()
   });
+  await batch.commit();
 }
 
 export async function getAllClubsOnce() {

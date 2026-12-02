@@ -9,6 +9,7 @@ import ClubCard from '../components/ClubCard';
 import CampusDirectory from '../components/CampusDirectory';
 import ClubCalendarPanel from '../components/ClubCalendarPanel';
 import HomeSections from '../components/HomeSections';
+import YourRsvps, { useUpcomingRsvps } from '../components/YourRsvps';
 import InboxPanel from '../components/paperwork/InboxPanel';
 import StaffStatusNote from '../components/StaffStatusNote';
 import { FARMINGDALE_CLUBS } from '../data/farmingdaleClubs';
@@ -125,6 +126,7 @@ return unsub;
  // dragged to a new spot (HomeSections); a section with nothing to show is skipped.
  // 'browseClubs' is the old key for what is now Recommended for you, kept so saved
  // orders still work.
+ const upcomingRsvps = useUpcomingRsvps();
  const homeSections = {
    myClubs: {
      title: 'Your clubs',
@@ -132,6 +134,13 @@ return unsub;
        <div className="club-grid">
          {myClubs.map((c) => <ClubCard key={c.id} club={c} direct />)}
        </div>
+     )
+   },
+   // Events you RSVP'd to that haven't happened yet (cancelled ones stay, marked).
+   myRsvps: {
+     title: 'Your RSVPs',
+     body: upcomingRsvps.length > 0 && (
+       <YourRsvps events={upcomingRsvps} clubNames={Object.fromEntries(clubs.map((c) => [c.id, c.name]))} />
      )
    },
    // Clubs you started that Staff haven't approved yet, and clubs you asked to join

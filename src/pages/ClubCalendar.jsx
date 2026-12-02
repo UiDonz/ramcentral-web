@@ -4,7 +4,8 @@ import { collectionGroup, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { listenToClubs } from '../services/clubs';
-import { listenToEventsInRange } from '../services/events';
+import { listenToEventsInRange, isCancelled } from '../services/events';
+import { isStaff } from '../services/rbac';
 import { toDate } from '../utils/semester';
 import Calendar from '../components/Calendar';
 
@@ -22,7 +23,7 @@ function formatTime(d) {
 // already shows. Events load one visible month at a time, and only events
 // belonging to an active club in the public directory are shown.
 export default function ClubCalendar() {
-  const { currentUser } = useAuth();
+  const { currentUser, profile } = useAuth();
   const [range, setRange] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -61,20 +62,24 @@ export default function ClubCalendar() {
     });
   }, [currentUser]);
 
+  const staff = isStaff(profile);
+  const memberKey = [...myClubIds].sort().join(',');
   useEffect(() => {
     setError(null);
     setSelected(null);
     const start = new Date(range.year, range.month, 1);
     const end = new Date(range.year, range.month + 1, 1);
     return listenToEventsInRange(start, end, setRawEvents, () =>
-      setError('Could not load events for this month.')
+      setError('Could not load events for this month.'),
+      { memberClubIds: memberKey ? memberKey.split(',') : [], isStaff: staff }
     );
-  }, [range.year, range.month]);
+  }, [range.year, range.month, memberKey, staff]);
 
   const calendarEvents = useMemo(() => {
     return rawEvents
       .filter(
         (ev) =>
+          !isCancelled(ev) &&
           toDate(ev.dateTime) &&
           clubNames[ev.clubId] &&
           (!myClubsOnly || myClubIds.has(ev.clubId))

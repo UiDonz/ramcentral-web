@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = {
   accent: 'forest',
   fontSize: 'default',
   // Order of the Clubs page sections; falls back to this order if none is saved.
-  homeLayout: ['myClubs', 'pendingMine', 'browseClubs', 'calendar'],
+  homeLayout: ['myClubs', 'myRsvps', 'pendingMine', 'browseClubs', 'calendar'],
   // Background photos live in users/{uid}/backgroundImages (see services/background.js);
   // these fields only say how to use them.
   // backgroundMode: 'off' (default), 'static' (one photo) or 'fade' (rotates a chosen set).
@@ -27,6 +27,7 @@ export function normalizeHomeLayout(saved) {
   const order = (Array.isArray(saved) ? saved : []).filter((k, i, a) => HOME_SECTIONS.includes(k) && a.indexOf(k) === i);
   if (!order.includes('myClubs')) order.unshift('myClubs');
   if (!order.includes('pendingMine')) order.splice(order.indexOf('myClubs') + 1, 0, 'pendingMine');
+  if (!order.includes('myRsvps')) order.splice(order.indexOf('myClubs') + 1, 0, 'myRsvps');
   for (const k of HOME_SECTIONS) if (!order.includes(k)) order.push(k);
   return order;
 }
