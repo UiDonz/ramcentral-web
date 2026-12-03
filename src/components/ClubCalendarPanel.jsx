@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listenToEventsInRange } from '../services/events';
+import { listenToEventsInRange, isCancelled } from '../services/events';
+import { useAuth } from '../context/AuthContext';
+import { isStaff } from '../services/rbac';
 import { toDate } from '../utils/semester';
 import Calendar from './Calendar';
 import { useSettings } from '../context/SettingsContext';
@@ -26,6 +28,9 @@ export default function ClubCalendarPanel({ clubs, myClubIds }) {
  return { year: now.getFullYear(), month: now.getMonth() };
  });
  const [rawEvents, setRawEvents] = useState([]);
+ const { profile } = useAuth();
+ const staff = isStaff(profile);
+ const memberKey = [...(myClubIds || [])].sort().join(',');
  // Saved with the user's settings, so the checkbox stays the way they left it
  // on every visit and device.
  const { settings, updateSettings } = useSettings();
@@ -46,12 +51,13 @@ export default function ClubCalendarPanel({ clubs, myClubIds }) {
  const start = new Date(range.year, range.month, 1);
  const end = new Date(range.year, range.month + 1, 1);
  return listenToEventsInRange(start, end, setRawEvents, () =>
- setError('Could not load events for this month.')
+ setError('Could not load events for this month.'),
+ { memberClubIds: memberKey ? memberKey.split(',') : [], isStaff: staff }
  );
- }, [range.year, range.month]);
+ }, [range.year, range.month, memberKey, staff]);
  const calendarEvents = useMemo(() => {
  return rawEvents
- .filter((ev) => toDate(ev.dateTime) && clubNames[ev.clubId] && (allClubs || myClubIds.has(ev.clubId)))
+ .filter((ev) => !isCancelled(ev) && toDate(ev.dateTime) && clubNames[ev.clubId] && (allClubs || myClubIds.has(ev.clubId)))
  .map((ev) => {
  const when = toDate(ev.dateTime);
  return {

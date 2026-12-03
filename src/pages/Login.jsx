@@ -26,7 +26,14 @@ export default function Login() {
     }
     // Only zoom once the sign-in worked; a wrong password keeps the card in place.
     await playAuthZoom(setZooming);
-    navigate('/');
+    let next = '/';
+    try {
+      next = sessionStorage.getItem('rc-after-login') || '/';
+      sessionStorage.removeItem('rc-after-login');
+    } catch {
+      // storage blocked - go home
+    }
+    navigate(next);
   }
 
   return (

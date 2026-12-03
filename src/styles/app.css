@@ -2865,3 +2865,229 @@ button.drag-handle:active { cursor: grabbing; }
   button.drag-handle { display: none; }
   .home-section-move { display: inline-flex; }
 }
+
+/* Club chat: reactions, announcement cards and polls (components/ClubChat.jsx).
+   Everything uses the theme tokens (--gold is the accent, --ink/--white/--border flip in dark mode). */
+.club-chat-messages { max-height: 460px; padding-top: 2.4em; gap: 0.9em; }
+.club-chat-row { position: relative; display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start; max-width: 80%; }
+.club-chat-row.mine { align-self: flex-end; align-items: flex-end; }
+.club-chat-row.wide { align-self: stretch; max-width: 100%; }
+.club-chat-row.poll { max-width: min(430px, 94%); width: 100%; }
+.club-chat-row.poll.mine .club-chat-hover, .club-chat-row.poll .club-chat-hover { width: 100%; }
+.club-chat-hover { position: relative; max-width: 100%; }
+.club-chat-row.wide .club-chat-hover { width: 100%; }
+.club-chat-row .club-chat-message { max-width: 100%; align-self: auto; }
+.club-chat-row.poll > .club-chat-hover > .club-chat-author { margin-left: 0.2em; }
+
+/* Reaction bar: appears above the message on hover (mouse) or after press-and-hold (touch). */
+.rx-bar {
+  position: absolute; bottom: calc(100% - 6px); left: 0; z-index: 5;
+  display: flex; gap: 2px; padding: 3px 5px;
+  background: var(--white); border: 1px solid var(--border); border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  opacity: 0; pointer-events: none; transform: translateY(4px);
+  transition: opacity 0.12s, transform 0.12s;
+}
+.club-chat-row.mine .rx-bar { left: auto; right: 0; }
+@media (hover: hover) {
+  .club-chat-hover:hover > .rx-bar, .club-chat-hover:focus-within > .rx-bar {
+    opacity: 1; pointer-events: auto; transform: none; transition-delay: 0.25s;
+  }
+}
+.rx-bar.open { opacity: 1; pointer-events: auto; transform: none; }
+button.rx-bar-btn {
+  border: none; background: transparent; margin: 0; padding: 2px 5px; min-height: 0;
+  font-size: 1.15rem; line-height: 1.3; border-radius: 999px; cursor: pointer; transition: transform 0.1s, background 0.1s;
+}
+button.rx-bar-btn:hover { transform: scale(1.25); background: color-mix(in srgb, var(--gold) 15%, transparent); }
+button.rx-bar-btn.mine { background: color-mix(in srgb, var(--gold) 28%, transparent); }
+
+/* Reaction pills under a message, Discord-style. */
+.rx-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.club-chat-row.mine .rx-pills { justify-content: flex-end; }
+.rx-pill-wrap { position: relative; display: inline-flex; }
+button.rx-pill {
+  display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 2px 9px; min-height: 0;
+  border-radius: 999px; border: 1px solid transparent; cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink);
+  font-size: 0.82rem; font-weight: 600; line-height: 1.5;
+  -webkit-touch-callout: none; user-select: none;
+}
+button.rx-pill:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); background: color-mix(in srgb, var(--ink) 11%, transparent); }
+button.rx-pill.mine { background: color-mix(in srgb, var(--gold) 22%, transparent); border-color: var(--gold); }
+.rx-pill-emoji { font-size: 0.95rem; }
+.rx-who {
+  position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 6; white-space: nowrap;
+  background: var(--white); color: var(--ink); border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px 9px; font-size: 0.78rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  opacity: 0; pointer-events: none; transition: opacity 0.12s;
+}
+.club-chat-row.mine .rx-who { left: auto; right: 0; }
+@media (hover: hover) { .rx-pill-wrap:hover .rx-who { opacity: 1; transition-delay: 0.3s; } }
+.rx-pill-wrap.show-who .rx-who { opacity: 1; }
+.club-chat-hover { -webkit-touch-callout: none; }
+
+/* Announcement card posted into the chat. */
+.chat-announcement {
+  border: 1px solid var(--gold); border-radius: 12px; padding: 0.7em 1em;
+  background: color-mix(in srgb, var(--gold) 12%, var(--white)); color: var(--ink);
+}
+.chat-announcement-head { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; color: color-mix(in srgb, var(--gold) 55%, var(--ink)); }
+.chat-announcement-title { font-weight: 700; margin: 0.25em 0 0.15em; }
+.chat-announcement-body { margin: 0; font-size: 0.9rem; white-space: pre-wrap; word-break: break-word; }
+
+/* Poll card. */
+.chat-poll { width: 100%; border: 1px solid var(--border); background: var(--white); border-radius: 14px; padding: 0.8em 0.9em; color: var(--ink); }
+.chat-poll-head { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); }
+.chat-poll-closed { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; }
+.chat-poll-question { font-weight: 700; margin: 0.25em 0 0.6em; }
+.chat-poll-options { display: flex; flex-direction: column; gap: 6px; }
+button.chat-poll-option {
+  position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  width: 100%; margin: 0; padding: 0.55em 0.8em; min-height: 0;
+  border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--ink);
+  font-size: 0.9rem; font-weight: 500; text-align: left; cursor: pointer;
+}
+button.chat-poll-option:hover:not(:disabled) { border-color: var(--gold); }
+button.chat-poll-option:disabled { cursor: default; opacity: 1; }
+button.chat-poll-option.mine { border-color: var(--gold); }
+.chat-poll-fill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--gold) 18%, transparent); transition: width 0.3s; }
+button.chat-poll-option.mine .chat-poll-fill { background: color-mix(in srgb, var(--gold) 36%, transparent); }
+.chat-poll-label, .chat-poll-right { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.chat-poll-check { color: color-mix(in srgb, var(--gold) 70%, var(--ink)); flex: none; }
+.chat-poll-avatars { display: inline-flex; padding-left: 6px; }
+.chat-poll-avatars i {
+  font-style: normal; width: 22px; height: 22px; margin-left: -6px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 0.6rem; font-weight: 700;
+  border: 2px solid var(--white); background: color-mix(in srgb, var(--gold) 35%, var(--white)); color: var(--ink);
+}
+button.chat-poll-option.chat-poll-add { color: var(--muted); justify-content: flex-start; }
+.chat-poll-add-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.chat-poll-add-form input { flex: 1; margin: 0; min-width: 120px; }
+.chat-poll-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 0.55em; font-size: 0.74rem; color: var(--muted); }
+.chat-poll-foot .link-button { font-size: 0.78rem; }
+
+/* Poll composer (replaces the message box while open) and the poll button. */
+.chat-poll-composer { display: flex; flex-direction: column; gap: 0.5em; padding: 0.8em 1.2em; border-top: 1px solid var(--border); }
+.chat-poll-composer input { margin: 0; }
+.chat-poll-composer-head { display: flex; justify-content: space-between; align-items: center; }
+.chat-poll-composer-row { display: flex; gap: 6px; align-items: center; }
+.chat-poll-composer-row input { flex: 1; }
+button.chat-poll-composer-more {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin: 0;
+  padding: 0.35em 0.95em; border-radius: 999px; font-size: 0.85rem;
+}
+label.chat-poll-composer-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.5em; margin: 0; font-size: 0.85rem; text-align: left; color: var(--ink); }
+label.chat-poll-composer-check input { width: auto; margin: 0; flex: none; }
+button.club-chat-poll-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.4em 0.65em; flex-shrink: 0; }
+
+/* Club cards on dark colors: the category label had an inline dark-green color and was
+   almost invisible on Forest, Navy, Charcoal and the dark picture themes. */
+.card-theme-forest .category-dot, .card-theme-navy .category-dot, .card-theme-charcoal .category-dot,
+.card-theme-sunset .category-dot, .card-theme-ocean .category-dot, .card-theme-aurora .category-dot {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+
+/* --- Events: RSVP row, tags, who's going (components/EventRsvp.jsx) --- */
+.event-rsvp { margin-top: 0.6em; position: relative; z-index: 2; }
+.event-rsvp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.event-rsvp-tags:empty { display: none; }
+.event-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 600; background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+.event-tag.cancelled { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--white)); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.event-tag.going { color: var(--ink); background: color-mix(in srgb, var(--gold) 22%, transparent); border-color: var(--gold); }
+.event-rsvp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 0.5em; }
+.event-rsvp-note { margin: 0.4em 0 0; font-size: 0.85rem; font-weight: 600; }
+button.event-rsvp-btn {
+  display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0.35em 1.1em; min-height: 0;
+  border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  background: var(--white); color: var(--ink); border: 1.5px solid var(--gold);
+}
+button.event-rsvp-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--gold) 15%, var(--white)); }
+button.event-rsvp-btn.going { background: var(--gold); border-color: var(--gold); color: #1e1e1c; }
+button.event-rsvp-btn.going:hover:not(:disabled) { filter: brightness(0.94); }
+button.event-rsvp-btn.waitlist { background: color-mix(in srgb, var(--gold) 35%, var(--white)); }
+.event-rsvp-count-wrap { position: relative; display: inline-flex; }
+button.event-rsvp-count {
+  display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0.3em 0.75em; min-height: 0;
+  border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit; font-size: 0.8rem; font-weight: 500; cursor: pointer;
+}
+button.event-rsvp-count:hover { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+.event-who {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 200px; max-width: 280px;
+  max-height: 260px; overflow-y: auto; padding: 0.6em 0.8em;
+  background: var(--white); color: var(--ink); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); text-align: left;
+}
+.event-who ul { list-style: none; margin: 0.2em 0 0.5em; padding: 0; }
+.event-who li { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 0.86rem; }
+.event-who-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.event-who-empty { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.event-who-check { color: var(--gold); }
+.event-card.is-cancelled, .event-list-card.is-cancelled { opacity: 0.75; }
+.event-card.is-cancelled h3, .event-list-card.is-cancelled h3 { text-decoration: line-through; }
+.event-card-desc { opacity: 0.85; }
+.event-officer-actions { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 0.7em; position: relative; z-index: 2; }
+.event-list-card { cursor: pointer; }
+.past-event-attended { margin: 0.3em 0 0; font-size: 0.8rem; font-weight: 600; }
+
+/* Create/edit event: who can see it + capacity (components/EventAccessFields.jsx) */
+.event-access-fields { display: flex; flex-direction: column; gap: 0.7em; }
+fieldset.event-visibility { border: 1px solid var(--border); border-radius: 10px; padding: 0.5em 0.9em 0.6em; margin: 0; }
+fieldset.event-visibility legend { font-size: 0.85rem; font-weight: 600; padding: 0 0.3em; }
+fieldset.event-visibility label { display: flex; flex-direction: row; align-items: flex-start; gap: 0.5em; margin: 0.25em 0; font-size: 0.88rem; font-weight: 400; }
+fieldset.event-visibility input { width: auto; margin: 0.2em 0 0; flex: none; }
+label.event-capacity { display: flex; flex-direction: column; gap: 0.25em; font-size: 0.85rem; font-weight: 600; }
+label.event-capacity input { max-width: 160px; margin: 0; }
+label.event-capacity small { font-weight: 400; }
+
+/* Check-in panel (components/CheckInPanel.jsx) */
+.checkin-panel {
+  margin-top: 0.9em; padding: 0.9em 1em; border-radius: 12px; position: relative; z-index: 2;
+  background: var(--white); color: var(--ink); border: 1px solid var(--border); text-align: left;
+}
+.checkin-panel p { color: var(--muted); }
+.checkin-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5em; }
+.checkin-head strong { display: inline-flex; align-items: center; gap: 6px; }
+.checkin-qr-block { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5em; }
+.checkin-qr { width: 200px; height: 200px; border-radius: 10px; border: 1px solid var(--border); background: #fff; padding: 6px; }
+.checkin-panel .form-actions button { display: inline-flex; align-items: center; gap: 5px; }
+.checkin-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9em; margin: 0.9em 0 0.4em; }
+.checkin-lists ul { list-style: none; margin: 0.3em 0 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.checkin-lists li { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+.checkin-list-head { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.checkin-fullscreen {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 15, 12, 0.82); padding: max(16px, env(safe-area-inset-top)) 16px;
+}
+.checkin-fullscreen-inner {
+  background: #fff; color: #1e1e1c; border-radius: 18px; padding: 1.4em 1.6em; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 0.4em; max-width: 92vw;
+}
+.checkin-fullscreen-inner h2 { margin: 0; color: #1e1e1c; }
+.checkin-fullscreen-inner p { margin: 0; color: #555; }
+.checkin-fullscreen-inner img { width: min(70vh, 80vw); height: auto; }
+.checkin-fullscreen-count { font-weight: 700; font-size: 1.1rem; }
+.checkin-result { max-width: 460px; margin: 3em auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.4em; }
+.checkin-result h1 { margin: 0.2em 0 0; }
+.checkin-result-icon.ok { color: var(--gold); }
+.checkin-result-icon.bad { color: var(--danger); }
+
+/* "Your RSVPs" on the Clubs page (components/YourRsvps.jsx) */
+.your-rsvps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }
+.your-rsvp { display: flex; align-items: center; gap: 0.9em; padding: 0.55em 0.8em; border: 1px solid var(--border); border-radius: 12px; background: var(--white); }
+.your-rsvp.cancelled .your-rsvp-title { text-decoration: line-through; }
+.your-rsvp-date { display: flex; flex-direction: column; align-items: center; min-width: 46px; padding: 0.25em 0; border-radius: 8px; background: color-mix(in srgb, var(--gold) 18%, transparent); line-height: 1.1; }
+.your-rsvp-date span { font-size: 0.7rem; text-transform: uppercase; font-weight: 600; }
+.your-rsvp-date b { font-size: 1.2rem; }
+.your-rsvp-main { flex: 1; min-width: 0; }
+.your-rsvp-title { font-weight: 700; color: var(--ink); text-decoration: none; }
+.your-rsvp-title:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .checkin-lists { grid-template-columns: minmax(0, 1fr); }
+  .event-who { max-width: 80vw; }
+}

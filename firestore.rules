@@ -28,6 +28,87 @@ get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'fa
 function membershipOf(clubId, uid) {
 return get(/databases/$(database)/documents/clubs/$(clubId)/members/$(uid)).data;
 }
+// --- Event helpers (used by events/{eventId}) ---
+function eventData(eventId) {
+return get(/databases/$(database)/documents/events/$(eventId)).data;
+}
+function canSeeEvent(eventId) {
+let ev = eventData(eventId);
+return ev.get('visibility', 'public') == 'public' || isStaff() || isApprovedMember(ev.clubId);
+}
+function eventNotCancelled(eventId) {
+return eventData(eventId).get('status', 'published') != 'cancelled';
+}
+// A check-in is valid when the code matches the event's current secret code, check-in isn't
+// closed, the event isn't cancelled, and it's within 30 minutes before to 6 hours after the start.
+function isValidCheckin(eventId) {
+let ev = eventData(eventId);
+let pc = get(/databases/$(database)/documents/events/$(eventId)/private/checkin).data;
+return ev.get('status', 'published') != 'cancelled' &&
+request.resource.data.checkedIn == true &&
+request.resource.data.code == pc.code && pc.get('closed', false) != true &&
+request.time >= ev.dateTime - duration.value(30, 'm') &&
+request.time <= ev.dateTime + duration.value(6, 'h');
+}
+// The event's attendeeCount / checkedInCount may only change by one, matching this person's
+// own attendee doc changing in the same batch (RSVP added/removed, or checked in).
+function isOwnEventCountChange(eventId) {
+let att = /databases/$(database)/documents/events/$(eventId)/attendees/$(request.auth.uid);
+let before = resource.data;
+let after = request.resource.data;
+let goingBefore = before.get('attendeeCount', 0);
+let goingAfter = after.get('attendeeCount', 0);
+let inBefore = before.get('checkedInCount', 0);
+let inAfter = after.get('checkedInCount', 0);
+return after.diff(before).affectedKeys().hasOnly(['attendeeCount', 'checkedInCount']) &&
+(goingAfter == goingBefore ||
+(goingAfter == goingBefore + 1 && !exists(att) && existsAfter(att) && getAfter(att).data.status == 'going') ||
+(goingAfter == goingBefore - 1 && exists(att) && get(att).data.status == 'going' && !existsAfter(att))) &&
+(inAfter == inBefore ||
+(inAfter == inBefore + 1 && existsAfter(att) && getAfter(att).data.checkedIn == true &&
+(!exists(att) || get(att).data.checkedIn != true)));
+}
+// --- Club chat helpers (used by clubs/{clubId}/messages) ---
+function isApprovedMember(clubId) {
+return isSignedIn() &&
+exists(/databases/$(database)/documents/clubs/$(clubId)/members/$(request.auth.uid)) &&
+membershipOf(clubId, request.auth.uid).status == 'approved';
+}
+function onlyChanged(keys) {
+return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+}
+// Only this person's own reactions.{uid} entry changed, with one reaction (iPhone-style).
+function isOwnReactionChange() {
+return onlyChanged(['reactions']) &&
+request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid]) &&
+(!(request.auth.uid in request.resource.data.get('reactions', {})) ||
+(request.resource.data.reactions[request.auth.uid].e is list &&
+request.resource.data.reactions[request.auth.uid].e.size() == 1));
+}
+function isOpenPoll() {
+return resource.data.get('type', 'text') == 'poll' && resource.data.poll.closed != true;
+}
+// Only this person's own votes.{uid} entry changed, on a poll that is still open.
+function isOwnVoteChange() {
+return isOpenPoll() && onlyChanged(['votes']) &&
+request.resource.data.get('votes', {}).diff(resource.data.get('votes', {})).affectedKeys().hasOnly([request.auth.uid]);
+}
+// Exactly one option appended (the existing ones unchanged), added by this person.
+function isPollOptionAdd() {
+return isOpenPoll() && resource.data.poll.allowAdd == true && onlyChanged(['poll']) &&
+request.resource.data.poll.diff(resource.data.poll).affectedKeys().hasOnly(['options']) &&
+request.resource.data.poll.options.size() == resource.data.poll.options.size() + 1 &&
+request.resource.data.poll.options.size() <= 12 &&
+request.resource.data.poll.options[0:resource.data.poll.options.size()] == resource.data.poll.options &&
+request.resource.data.poll.options[resource.data.poll.options.size()].by == request.auth.uid;
+}
+// The poll's author or an officer closes it (and nothing else changes).
+function isPollClose(clubId) {
+return isOpenPoll() && onlyChanged(['poll']) &&
+request.resource.data.poll.diff(resource.data.poll).affectedKeys().hasOnly(['closed']) &&
+request.resource.data.poll.closed == true &&
+(resource.data.authorId == request.auth.uid || isClubOfficer(clubId));
+}
 // Every non-member club role counts as "an officer" for day-to-day
 // permissions (announcements, events, approving join requests) -
 // 'officer' is kept in this list for backward compatibility with
@@ -154,15 +235,22 @@ allow create: if isClubOfficer(clubId);
 allow update, delete: if isClubOfficer(clubId);
 }
 // --- clubs/{clubId}/messages/{messageId} ---
-// Scaffold-level chat: any signed-in user can read a club's
-// messages (matches how announcements/events already behave -
-// membership isn't re-checked per read anywhere else in this
-// file either) and post as themselves. Messages are immutable -
-// no edit/delete - keeping this collection append-only and simple.
+// Club chat. Anyone signed in can read and post as themselves. Message text and author
+// never change; the only updates allowed are (see services/messaging.js):
+//  - reactions: an approved member adds/removes their OWN entry in reactions.{uid}
+//  - poll votes: an approved member sets/clears their OWN votes.{uid} on an open poll
+//  - poll options: an approved member appends one option, if the poll allows it
+//  - closing a poll: its author or a club officer sets poll.closed = true
+// Announcement cards (type 'announcement') can only be posted by officers, together with
+// the announcement itself (services/clubs.js postAnnouncement).
 match /messages/{messageId} {
 allow read: if isSignedIn();
-allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-allow update, delete: if false;
+allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid &&
+(request.resource.data.get('type', 'text') in ['text', 'poll'] ||
+(request.resource.data.type == 'announcement' && isClubOfficer(clubId)));
+allow update: if isApprovedMember(clubId) &&
+(isOwnReactionChange() || isOwnVoteChange() || isPollOptionAdd() || isPollClose(clubId));
+allow delete: if resource.data.get('type', 'text') == 'announcement' && isClubOfficer(clubId);
 }
 // --- clubs/{clubId}/expenses/{expenseId} ---
 // The club's own expense ledger, feeding its Club Finances panel.
@@ -198,15 +286,40 @@ match /trainings/{uid} {
 }
 }
 // --- events/{eventId} ---
+// Events (services/events.js). visibility 'public' (default for older events) can be read by
+// anyone signed in; 'members' only by the club's approved members and Staff. Lists must ask for
+// what they're allowed to see (public events, or one club's events), or the query is refused.
 match /events/{eventId} {
-allow read: if isSignedIn();
-allow create: if isClubOfficer(request.resource.data.clubId);
-allow update, delete: if isClubOfficer(resource.data.clubId);
-// --- events/{eventId}/attendees/{uid} ---
+allow read: if isSignedIn() &&
+(resource.data.get('visibility', 'public') == 'public' || isStaff() || isApprovedMember(resource.data.clubId));
+allow create: if isClubOfficer(request.resource.data.clubId) &&
+request.resource.data.get('attendeeCount', 0) == 0 && request.resource.data.get('checkedInCount', 0) == 0;
+// Officers edit/cancel their club's events; anyone else may only move the RSVP / check-in
+// counts by one, in the same batch as their own RSVP or check-in (isOwnEventCountChange).
+allow update: if isClubOfficer(resource.data.clubId) || isOwnEventCountChange(eventId);
+allow delete: if isClubOfficer(resource.data.clubId);
+// --- events/{eventId}/attendees/{uid} --- one doc per person: an RSVP ('going') or a
+// walk-in ('walkin') created at check-in. You only ever write your own.
 match /attendees/{uid} {
-allow read: if isSignedIn();
-allow create, update, delete: if isSelf(uid);
+allow read: if isSignedIn() && canSeeEvent(eventId);
+allow create: if isSelf(uid) && canSeeEvent(eventId) &&
+request.resource.data.uid == uid && request.resource.data.eventId == eventId &&
+((request.resource.data.status == 'going' && request.resource.data.checkedIn == false && eventNotCancelled(eventId)) ||
+(request.resource.data.status == 'walkin' && isValidCheckin(eventId)));
+allow update: if isSelf(uid) && resource.data.checkedIn != true &&
+request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedIn', 'checkedInAt', 'code']) &&
+isValidCheckin(eventId);
+// Cancel your RSVP (not after you've checked in).
+allow delete: if isSelf(uid) && resource.data.status == 'going' && resource.data.checkedIn != true;
 }
+// --- events/{eventId}/private/checkin --- the secret check-in code; officers only.
+match /private/{docId} {
+allow read, write: if docId == 'checkin' && isClubOfficer(eventData(eventId).clubId);
+}
+}
+// "Your RSVPs": a collection-group query over attendees, limited to your own docs.
+match /{path=**}/attendees/{attendeeId} {
+allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
 }
 // --- messageReports/{reportId} ---
 // Reports of club chat messages (see services/reports.js). Any approved

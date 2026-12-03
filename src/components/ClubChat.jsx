@@ -1,22 +1,360 @@
 import { useEffect, useRef, useState } from 'react';
-import { listenToClubMessages, sendClubMessage } from '../services/messaging';
+import { BarChart3, Megaphone, CheckCircle2, Plus, X, Lock } from 'lucide-react';
+import {
+  listenToClubMessages,
+  sendClubMessage,
+  toggleReaction,
+  myReaction,
+  summarizeReactions,
+  createPoll,
+  votePoll,
+  addPollOption,
+  closePoll,
+  REACTIONS,
+  POLL_MAX_OPTIONS
+} from '../services/messaging';
 import { reportMessage, REPORT_REASONS } from '../services/reports';
 
-// Scoped per-club instant messaging - rendered only for approved
-// members (see ClubDetail.jsx), so a club nobody has messaged in yet
-// costs nothing extra for anyone who isn't a member. Mounting this
-// component's listener never blocks the rest of ClubDetail: it's a
-// plain onSnapshot like every other real-time feature in this app, so
-// the chat panel just shows its own "Loading chat..." state while the
-// page around it is already fully interactive.
+// Club chat - rendered only for approved members (see ClubDetail.jsx). Besides plain
+// messages it shows:
+//  - Reactions: hover a message (press and hold on phones) for the reaction bar; reactions
+//    show as pills under the message with counts. Click a pill to add/remove yours, hover
+//    it (or press and hold) to see who reacted.
+//  - Announcement cards, posted automatically when an officer posts an announcement.
+//  - Polls: the poll button next to the message box; tap an option to vote.
 // clubName is only used to label reports for Staff (Issue #60).
-export default function ClubChat({ clubId, clubName, uid, name }) {
+const LONG_PRESS_MS = 450;
+
+// Calls onLongPress after a press-and-hold on touch screens (mouse users hover instead).
+function useLongPress(onLongPress) {
+  const timer = useRef(null);
+  const clear = () => {
+    clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    onTouchStart: (e) => {
+      clear();
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        onLongPress(e);
+      }, LONG_PRESS_MS);
+    },
+    onTouchEnd: clear,
+    onTouchMove: clear,
+    onTouchCancel: clear,
+    onContextMenu: (e) => {
+      // Stops the phone's own long-press menu (copy/share) from covering the reaction bar.
+      if (e.nativeEvent?.pointerType !== 'mouse') e.preventDefault();
+    }
+  };
+}
+
+function whoText(names) {
+  if (names.length <= 3) return names.length === 2 ? names.join(' and ') : names.join(', ');
+  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`;
+}
+
+function ReactionBar({ message, me, onReact, open }) {
+  const mine = myReaction(message, me.uid);
+  return (
+    <div className={`rx-bar${open ? ' open' : ''}`} role="toolbar" aria-label="React to this message">
+      {REACTIONS.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          className={`rx-bar-btn${mine === r.key ? ' mine' : ''}`}
+          onClick={() => onReact(message, r.key)}
+          aria-label={r.label}
+          aria-pressed={mine === r.key}
+          title={r.label}
+        >
+          {r.emoji}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ReactionPill({ r, onToggle }) {
+  const [showWho, setShowWho] = useState(false);
+  const press = useLongPress(() => setShowWho(true));
+  useEffect(() => {
+    if (!showWho) return undefined;
+    const t = setTimeout(() => setShowWho(false), 2500);
+    return () => clearTimeout(t);
+  }, [showWho]);
+  return (
+    <span className={`rx-pill-wrap${showWho ? ' show-who' : ''}`}>
+      <button
+        type="button"
+        className={`rx-pill${r.mine ? ' mine' : ''}`}
+        onClick={onToggle}
+        aria-pressed={r.mine}
+        aria-label={`${r.emoji} ${r.count}: ${whoText(r.names)}`}
+        {...press}
+      >
+        <span className="rx-pill-emoji">{r.emoji}</span>
+        <span className="rx-pill-count">{r.count}</span>
+      </button>
+      <span className="rx-who" role="tooltip">
+        {r.emoji} {whoText(r.names)}
+      </span>
+    </span>
+  );
+}
+
+function ReactionPills({ message, me, onReact }) {
+  const list = summarizeReactions(message, me.uid);
+  if (!list.length) return null;
+  return (
+    <div className="rx-pills">
+      {list.map((r) => (
+        <ReactionPill key={r.key} r={r} onToggle={() => onReact(message, r.key)} />
+      ))}
+    </div>
+  );
+}
+
+function AnnouncementCard({ message }) {
+  return (
+    <div className="chat-announcement">
+      <div className="chat-announcement-head">
+        <Megaphone size={16} aria-hidden="true" />
+        Announcement · {message.authorName}
+        {message.authorRole ? `, ${message.authorRole}` : ''}
+      </div>
+      <div className="chat-announcement-title">{message.title}</div>
+      <p className="chat-announcement-body">{message.text}</p>
+    </div>
+  );
+}
+
+function PollCard({ clubId, message, me, isOfficer, onError }) {
+  const { poll } = message;
+  const votes = message.votes || {};
+  const [adding, setAdding] = useState(false);
+  const [newOption, setNewOption] = useState('');
+  const total = Object.keys(votes).length;
+  const myVote = votes[me.uid]?.o;
+  const closed = !!poll.closed;
+  const canClose = !closed && (message.authorId === me.uid || isOfficer);
+  const canAdd = !closed && poll.allowAdd && poll.options.length < POLL_MAX_OPTIONS + 6;
+
+  async function run(fn) {
+    try {
+      await fn();
+    } catch (err) {
+      onError(err.message);
+    }
+  }
+
+  return (
+    <div className={`chat-poll${closed ? ' closed' : ''}`}>
+      <div className="chat-poll-head">
+        <BarChart3 size={15} aria-hidden="true" />
+        Poll · {total} {total === 1 ? 'vote' : 'votes'}
+        {closed && (
+          <span className="chat-poll-closed">
+            <Lock size={12} aria-hidden="true" /> Closed
+          </span>
+        )}
+      </div>
+      <div className="chat-poll-question">{poll.question}</div>
+      <div className="chat-poll-options">
+        {poll.options.map((o) => {
+          const voters = Object.entries(votes).filter(([, v]) => v.o === o.id);
+          const count = voters.length;
+          const pct = total ? Math.round((count / total) * 100) : 0;
+          const mine = myVote === o.id;
+          const initials = voters
+            .sort(([a], [b]) => (a === me.uid ? -1 : b === me.uid ? 1 : 0))
+            .map(([, v]) => (v.n || '?').split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase());
+          return (
+            <button
+              key={o.id}
+              type="button"
+              className={`chat-poll-option${mine ? ' mine' : ''}`}
+              disabled={closed}
+              onClick={() => run(() => votePoll(clubId, message, me, o.id))}
+              aria-pressed={mine}
+              aria-label={`${o.text}: ${count} ${count === 1 ? 'vote' : 'votes'}${mine ? ', your vote' : ''}`}
+            >
+              <span className="chat-poll-fill" style={{ width: `${pct}%` }} />
+              <span className="chat-poll-label">
+                {mine && <CheckCircle2 size={16} aria-hidden="true" className="chat-poll-check" />}
+                {o.text}
+              </span>
+              <span className="chat-poll-right">
+                {initials.length > 0 && (
+                  <span className="chat-poll-avatars" aria-hidden="true">
+                    {initials.slice(0, 2).map((t, i) => (
+                      <i key={i}>{t}</i>
+                    ))}
+                    {initials.length > 2 && <i>+{initials.length - 2}</i>}
+                  </span>
+                )}
+                <b>{count}</b>
+              </span>
+            </button>
+          );
+        })}
+        {canAdd &&
+          (adding ? (
+            <form
+              className="chat-poll-add-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  await addPollOption(clubId, message, me, newOption);
+                  setNewOption('');
+                  setAdding(false);
+                });
+              }}
+            >
+              <input
+                value={newOption}
+                onChange={(e) => setNewOption(e.target.value)}
+                placeholder="New option"
+                maxLength={80}
+                autoFocus
+                aria-label="New poll option"
+              />
+              <button type="submit" disabled={!newOption.trim()}>
+                Add
+              </button>
+              <button type="button" className="secondary" onClick={() => setAdding(false)}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <button type="button" className="chat-poll-option chat-poll-add" onClick={() => setAdding(true)}>
+              <span className="chat-poll-label">
+                <Plus size={15} aria-hidden="true" /> Add option
+              </span>
+            </button>
+          ))}
+      </div>
+      <div className="chat-poll-foot">
+        <span>
+          {closed
+            ? 'Voting is closed.'
+            : myVote
+              ? `You voted ${poll.options.find((o) => o.id === myVote)?.text || ''} · tap another option to change`
+              : 'Tap an option to vote.'}
+        </span>
+        {canClose && (
+          <button type="button" className="link-button" onClick={() => run(() => closePoll(clubId, message))}>
+            Close poll
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PollComposer({ onCreate, onCancel }) {
+  const [question, setQuestion] = useState('');
+  const [options, setOptions] = useState(['', '']);
+  const [allowAdd, setAllowAdd] = useState(true);
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setErr('');
+    setSaving(true);
+    try {
+      await onCreate({ question, options, allowAdd });
+    } catch (error) {
+      setErr(error.message);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="chat-poll-composer" onSubmit={submit}>
+      <div className="chat-poll-composer-head">
+        <strong>New poll</strong>
+        <button type="button" className="link-button" onClick={onCancel} aria-label="Cancel poll">
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask a question" maxLength={200} aria-label="Poll question" autoFocus />
+      {options.map((o, i) => (
+        <div key={i} className="chat-poll-composer-row">
+          <input
+            value={o}
+            onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))}
+            placeholder={`Option ${i + 1}`}
+            maxLength={80}
+            aria-label={`Option ${i + 1}`}
+          />
+          {options.length > 2 && (
+            <button type="button" className="link-button" onClick={() => setOptions(options.filter((_, j) => j !== i))} aria-label={`Remove option ${i + 1}`}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      ))}
+      {options.length < POLL_MAX_OPTIONS && (
+        <button type="button" className="secondary chat-poll-composer-more" onClick={() => setOptions([...options, ''])}>
+          <Plus size={14} aria-hidden="true" /> Add another option
+        </button>
+      )}
+      <label className="chat-poll-composer-check">
+        <input type="checkbox" checked={allowAdd} onChange={(e) => setAllowAdd(e.target.checked)} />
+        Let members add their own options
+      </label>
+      {err && <p className="form-error">{err}</p>}
+      <div className="form-actions">
+        <button type="submit" disabled={saving}>
+          {saving ? 'Posting...' : 'Post poll'}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ChatRow({ m, me, children, onReact, openBarId, setOpenBarId }) {
+  const press = useLongPress(() => setOpenBarId(m.id));
+  const mine = m.authorId === me.uid && m.type !== 'announcement';
+  return (
+    <div
+      className={`club-chat-row${mine ? ' mine' : ''}${m.type === 'announcement' ? ' wide' : ''}${m.type === 'poll' ? ' poll' : ''}`}
+      tabIndex={-1}
+    >
+      <div className="club-chat-hover" {...press}>
+        <ReactionBar
+          message={m}
+          me={me}
+          open={openBarId === m.id}
+          onReact={(msg, key) => {
+            setOpenBarId(null);
+            onReact(msg, key);
+          }}
+        />
+        {children}
+      </div>
+      <ReactionPills message={m} me={me} onReact={onReact} />
+    </div>
+  );
+}
+
+export default function ClubChat({ clubId, clubName, uid, name, isOfficer }) {
+  const me = { uid, name };
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [composingPoll, setComposingPoll] = useState(false);
+  const [openBarId, setOpenBarId] = useState(null); // phones: the message whose bar is open
   const listRef = useRef(null);
+  const lastCount = useRef(0);
   // Report UI: which message's form is open, the chosen reason, and which
   // messages this session has already reported (shown as "Reported").
   const [reportingId, setReportingId] = useState(null);
@@ -39,9 +377,23 @@ export default function ClubChat({ clubId, clubName, uid, name }) {
     return unsub;
   }, [clubId]);
 
+  // Jump to the bottom only when a NEW message arrives - not when someone reacts or votes.
   useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    if (messages.length > lastCount.current && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+    lastCount.current = messages.length;
   }, [messages]);
+
+  // Tapping anywhere else closes an open reaction bar (phones).
+  useEffect(() => {
+    if (!openBarId) return undefined;
+    const close = (e) => {
+      if (!e.target.closest('.rx-bar')) setOpenBarId(null);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [openBarId]);
 
   async function handleSend(e) {
     e.preventDefault();
@@ -54,6 +406,14 @@ export default function ClubChat({ clubId, clubName, uid, name }) {
       setError(err.message);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleReact(message, key) {
+    try {
+      await toggleReaction(clubId, message, me, key);
+    } catch (err) {
+      setReportNotice(err.message);
     }
   }
 
@@ -71,53 +431,60 @@ export default function ClubChat({ clubId, clubName, uid, name }) {
     }
   }
 
+  function reportControls(m) {
+    // You can't report your own message, or an officer's announcement card.
+    if (m.authorId === uid || m.type === 'announcement') return null;
+    if (reportedIds.has(m.id)) return <span className="club-chat-reported">Reported</span>;
+    if (reportingId === m.id) {
+      return (
+        <div className="club-chat-report-form">
+          <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason for report">
+            {REPORT_REASONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={() => handleReport(m)}>
+            Submit report
+          </button>
+          <button type="button" className="secondary" onClick={() => setReportingId(null)}>
+            Cancel
+          </button>
+        </div>
+      );
+    }
+    return (
+      <button type="button" className="link-button club-chat-report-btn" onClick={() => setReportingId(m.id)}>
+        Report
+      </button>
+    );
+  }
+
   return (
     <div className="club-chat">
       <div className="club-chat-messages" ref={listRef}>
         {loading && <p className="empty-state">Loading chat...</p>}
         {error && <p className="form-error">{error}</p>}
-        {!loading && !error && messages.length === 0 && (
-          <p className="empty-state">No messages yet - say hello.</p>
-        )}
+        {!loading && !error && messages.length === 0 && <p className="empty-state">No messages yet - say hello.</p>}
         {messages.map((m) => (
-          <div key={m.id} className={`club-chat-message${m.authorId === uid ? ' mine' : ''}`}>
-            <span className="club-chat-author">{m.authorName}</span>
-            <p className="club-chat-text">{m.text}</p>
-
-            {/* You can't report your own message. */}
-            {m.authorId !== uid &&
-              (reportedIds.has(m.id) ? (
-                <span className="club-chat-reported">Reported</span>
-              ) : reportingId === m.id ? (
-                <div className="club-chat-report-form">
-                  <select
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    aria-label="Reason for report"
-                  >
-                    {REPORT_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  <button type="button" onClick={() => handleReport(m)}>
-                    Submit report
-                  </button>
-                  <button type="button" className="secondary" onClick={() => setReportingId(null)}>
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="link-button club-chat-report-btn"
-                  onClick={() => setReportingId(m.id)}
-                >
-                  Report
-                </button>
-              ))}
-          </div>
+          <ChatRow key={m.id} m={m} me={me} onReact={handleReact} openBarId={openBarId} setOpenBarId={setOpenBarId}>
+            {m.type === 'announcement' ? (
+              <AnnouncementCard message={m} />
+            ) : m.type === 'poll' && m.poll ? (
+              <>
+                <span className="club-chat-author">{m.authorName}</span>
+                <PollCard clubId={clubId} message={m} me={me} isOfficer={isOfficer} onError={setReportNotice} />
+                {reportControls(m)}
+              </>
+            ) : (
+              <div className={`club-chat-message${m.authorId === uid ? ' mine' : ''}`}>
+                <span className="club-chat-author">{m.authorName}</span>
+                <p className="club-chat-text">{m.text}</p>
+                {reportControls(m)}
+              </div>
+            )}
+          </ChatRow>
         ))}
       </div>
       {reportNotice && (
@@ -125,18 +492,37 @@ export default function ClubChat({ clubId, clubName, uid, name }) {
           {reportNotice}
         </p>
       )}
-      <form className="club-chat-form" onSubmit={handleSend}>
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Message the club..."
-          maxLength={1000}
-          aria-label="Message the club"
+      {composingPoll ? (
+        <PollComposer
+          onCancel={() => setComposingPoll(false)}
+          onCreate={async (poll) => {
+            await createPoll(clubId, me, poll);
+            setComposingPoll(false);
+          }}
         />
-        <button type="submit" disabled={sending || !draft.trim()}>
-          Send
-        </button>
-      </form>
+      ) : (
+        <form className="club-chat-form" onSubmit={handleSend}>
+          <button
+            type="button"
+            className="secondary club-chat-poll-btn"
+            onClick={() => setComposingPoll(true)}
+            aria-label="Create a poll"
+            title="Create a poll"
+          >
+            <BarChart3 size={18} aria-hidden="true" />
+          </button>
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Message the club..."
+            maxLength={1000}
+            aria-label="Message the club"
+          />
+          <button type="submit" disabled={sending || !draft.trim()}>
+            Send
+          </button>
+        </form>
+      )}
     </div>
   );
 }

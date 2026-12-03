@@ -119,7 +119,7 @@ export default function AdminDashboard() {
     if (tab !== 'clubs') return undefined;
     const sem = semesterWindow();
     if (!sem.inSession) return undefined;
-    return listenToEventsInRange(sem.start, sem.end, setSemEvents, () => setSemEvents([]));
+    return listenToEventsInRange(sem.start, sem.end, setSemEvents, () => setSemEvents([]), { isStaff: true });
   }, [tab]);
   useEffect(() => listenToAllSpend(setSpend, () => setError('Could not load spending requests.')), []);
   useEffect(
@@ -586,6 +586,7 @@ export default function AdminDashboard() {
                   <th>Status</th>
                   <th>Members</th>
                   <th>Events held this semester</th>
+                  <th>Avg. attendance</th>
                   <th>Re-registration</th>
                   <th>Actions</th>
                 </tr>
@@ -607,7 +608,7 @@ export default function AdminDashboard() {
                         {(() => {
                           if (!semesterWindow().inSession) return 'Summer break';
                           const n = semEvents.filter(
-                            (e) => e.clubId === c.id && toDate(e.dateTime) <= new Date()
+                            (e) => e.clubId === c.id && e.status !== 'cancelled' && toDate(e.dateTime) <= new Date()
                           ).length;
                           return (
                             <span
@@ -616,6 +617,17 @@ export default function AdminDashboard() {
                               {n} of {EVENTS_PER_SEMESTER}
                             </span>
                           );
+                        })()}
+                      </td>
+                      <td>
+                        {(() => {
+                          // Average QR check-ins per event this semester, counting events that used check-in.
+                          const held = semEvents.filter(
+                            (e) => e.clubId === c.id && e.status !== 'cancelled' && toDate(e.dateTime) <= new Date() && e.checkedInCount > 0
+                          );
+                          if (!held.length) return <span className="pw-sub">-</span>;
+                          const avg = held.reduce((s, e) => s + e.checkedInCount, 0) / held.length;
+                          return `${Math.round(avg)} per event`;
                         })()}
                       </td>
                       <td>{reregCell(c)}</td>
@@ -638,7 +650,7 @@ export default function AdminDashboard() {
                   ))}
                 {allClubs.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="empty-state">
+                    <td colSpan={7} className="empty-state">
                       No clubs yet.
                     </td>
                   </tr>

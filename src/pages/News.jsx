@@ -9,7 +9,8 @@ import ZoomCard from '../components/ZoomCard';
 import CardThemeIcon from '../components/CardThemeIcon';
 import { cardThemeClass, cardThemeStyle } from '../data/cardThemes';
 import { listenToNewsByCategory, listenToAcademicCalendar, getDigest } from '../services/news';
-import { listenToUpcomingEvents } from '../services/events';
+import { listenToUpcomingEvents, isCancelled } from '../services/events';
+import { isStaff } from '../services/rbac';
 import { listenToClubs } from '../services/clubs';
 
 const ACADEMIC_CALENDAR_URL = 'https://www.farmingdale.edu/calendar/academic/index.shtml';
@@ -404,7 +405,7 @@ function FeedSection({ loading, loadingLabel, emptyLabel }) {
 }
 
 export default function News() {
-  const { currentUser } = useAuth();
+  const { currentUser, profile } = useAuth();
   const [myClubIds, setMyClubIds] = useState(new Set());
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [academic, setAcademic] = useState([]);
@@ -437,7 +438,12 @@ export default function News() {
     []
   );
   // Real club-created events go ahead of scraped items in the 'Clubs & fairs' feed.
-  useEffect(() => listenToUpcomingEvents(setClubEvents), []);
+  const staff = isStaff(profile);
+  const memberKey = [...myClubIds].sort().join(',');
+  useEffect(
+    () => listenToUpcomingEvents(setClubEvents, { memberClubIds: memberKey ? memberKey.split(',') : [], isStaff: staff }),
+    [memberKey, staff]
+  );
   useEffect(
     () => listenToClubs((clubs) => setClubNames(Object.fromEntries(clubs.map((c) => [c.id, c.name])))),
     []
@@ -532,6 +538,7 @@ export default function News() {
 
   // Real club-created events go first, ahead of calendar events and scraped news.
   const clubEventItems = clubEvents
+    .filter((ev) => !isCancelled(ev))
     .filter((ev) => {
       const ms = ev.dateTime?.seconds != null ? ev.dateTime.seconds * 1000 : ev.dateTime;
       return ms >= todayStart && ms <= windowEnd;
