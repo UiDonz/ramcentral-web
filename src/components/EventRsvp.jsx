@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Users, Lock, Ban } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import useMyRsvps from '../hooks/useMyRsvps';
@@ -26,7 +26,6 @@ export default function EventRsvp({ event, canRsvp = true }) {
   const [position, setPosition] = useState(null);
   const [showWho, setShowWho] = useState(false);
   const [who, setWho] = useState(null);
-  const whoRef = useRef(null);
 
   const cancelled = isCancelled(event);
   const past = eventTimeMs(event.dateTime) < new Date().setHours(0, 0, 0, 0);
@@ -57,14 +56,6 @@ export default function EventRsvp({ event, canRsvp = true }) {
     if (!showWho) return undefined;
     return listenToAttendees(event.id, setWho, () => setWho([]));
   }, [showWho, event.id]);
-  useEffect(() => {
-    if (!showWho) return undefined;
-    const close = (e) => {
-      if (whoRef.current && !whoRef.current.contains(e.target)) setShowWho(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [showWho]);
 
   async function toggle() {
     if (!currentUser || busy) return;
@@ -126,7 +117,7 @@ export default function EventRsvp({ event, canRsvp = true }) {
               )}
             </button>
           )}
-          <span className="event-rsvp-count-wrap" ref={whoRef}>
+          <span className="event-rsvp-count-wrap">
             <button type="button" className="event-rsvp-count" onClick={() => setShowWho((v) => !v)} aria-expanded={showWho}>
               <Users size={14} aria-hidden="true" />
               {past && event.checkedInCount ? `${event.checkedInCount} attended · ` : ''}

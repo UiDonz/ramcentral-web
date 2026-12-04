@@ -58,10 +58,13 @@ import useMyRsvps from '../hooks/useMyRsvps';
 import { isCancelled } from '../services/events';
 import ClubPaperworkPanel from '../components/paperwork/ClubPaperworkPanel';
 import PastEvents from '../components/PastEvents';
+import EventFilters, { NO_EVENT_FILTER, matchesEventFilter, isFiltering } from '../components/EventFilters';
 import { CARD_THEMES, cardThemeClass, cardThemeStyle } from '../data/cardThemes';
 import CardThemeIcon from '../components/CardThemeIcon';
 import EventBackgroundPicker from '../components/EventBackgroundPicker';
 import ClubMoneyPanel from '../components/money/ClubMoneyPanel';
+import ExpenseHistory from '../components/money/ExpenseHistory';
+import FoldSection from '../components/FoldSection';
 import { listenToClubSpend, clubActionNeeded } from '../services/clubMoney';
 import { majorBreakdown, formatShare } from '../services/recommendations';
 import { parseTags, SUGGESTED_TAGS } from '../utils/tags';
@@ -89,6 +92,7 @@ export default function ClubDetail() {
   const EMPTY_EVENT = { title: '', description: '', location: '', dateTime: '', background: '', visibility: 'public', capacity: '' };
   const [eventForm, setEventForm] = useState(EMPTY_EVENT);
   const [checkinEventId, setCheckinEventId] = useState(null); // event whose check-in panel is open
+  const [eventFilter, setEventFilter] = useState(NO_EVENT_FILTER); // Events tab search + date filter
   const [tab, setTab] = useState('overview');
   const [spend, setSpend] = useState([]);
   const [editingEvent, setEditingEvent] = useState(null); // { id, title, description, location, dateTime, background }
@@ -191,16 +195,19 @@ export default function ClubDetail() {
   useEffect(() => {
     if (!canFinance) {
       setBudgetRequests([]);
-      setExpenses([]);
-      return;
+      return undefined;
     }
-    const unsubRequests = listenToClubBudgetRequests(clubId, setBudgetRequests);
-    const unsubExpenses = listenToClubExpenses(clubId, setExpenses);
-    return () => {
-      unsubRequests();
-      unsubExpenses();
-    };
+    return listenToClubBudgetRequests(clubId, setBudgetRequests);
   }, [clubId, canFinance]);
+  // The extra funds expense log: finance officers and Staff (Staff read it for the
+  // Expense history; firestore.rules already allows that).
+  useEffect(() => {
+    if (!showFinance) {
+      setExpenses([]);
+      return undefined;
+    }
+    return listenToClubExpenses(clubId, setExpenses);
+  }, [clubId, showFinance]);
 
   useEffect(() => {
     if (!canLogistics) {
@@ -638,8 +645,16 @@ export default function ClubDetail() {
         {eventsLoadError && (
           <p className="form-error">Couldn't load this club's events ({eventsLoadError})</p>
         )}
+        {!eventsLoadError && events.length > 0 && <EventFilters value={eventFilter} onChange={setEventFilter} />}
         {!eventsLoadError && events.length === 0 && <p className="empty-state">No upcoming events.</p>}
-        {events.filter((ev) => !isCancelled(ev) || isOfficer || myRsvps.has(ev.id)).map((ev) =>
+        {!eventsLoadError && events.length > 0 && isFiltering(eventFilter) &&
+          !events.some((ev) => matchesEventFilter(ev, eventFilter)) && (
+            <p className="empty-state">No upcoming events match. Try a different search or date.</p>
+          )}
+        {events
+          .filter((ev) => !isCancelled(ev) || isOfficer || myRsvps.has(ev.id))
+          .filter((ev) => matchesEventFilter(ev, eventFilter))
+          .map((ev) =>
           editingEvent && editingEvent.id === ev.id ? (
             <form key={ev.id} onSubmit={handleSaveEvent} className="inline-form">
               <input
@@ -708,7 +723,7 @@ export default function ClubDetail() {
           ))}
   </section>
   <section className="detail-section">
-  <PastEvents events={pastEvents} isOfficer={isOfficer} />
+  <PastEvents events={pastEvents.filter((ev) => matchesEventFilter(ev, eventFilter, { upcoming: false }))} isOfficer={isOfficer} />
   </section>
   </>)}
 
@@ -807,8 +822,7 @@ export default function ClubDetail() {
       )}
 
       {activeTab === 'finances' && canFinance && (
-        <section className="detail-section">
-          <h2>Extra funds &amp; expense log</h2>
+        <FoldSection id="fin-extra" title="Extra funds & expense log">
           <div className="stat-tile-row">
             <div className="stat-tile">
               <div className="stat-tile-value">${(club.budgetReceived || 0).toLocaleString()}</div>
@@ -892,7 +906,11 @@ export default function ClubDetail() {
               <span className="badge">{ex.loggedByName}</span>
             </div>
           ))}
-        </section>
+        </FoldSection>
+      )}
+
+      {activeTab === 'finances' && showFinance && (
+        <ExpenseHistory club={club} spend={spend} expenses={expenses} />
       )}
 
       {/* Room & Logistics: President, Co-President and Vice President only. */}

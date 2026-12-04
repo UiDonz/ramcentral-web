@@ -19,8 +19,10 @@ import {
   categoryTotals,
   payMethodOf
 } from '../../data/moneyRules';
+import { schoolYearLabel, currentSchoolYear } from '../../data/schoolYear';
 import { EVENT_TYPES } from '../../data/eventRules';
 import useTreasurerTraining from './useTreasurerTraining';
+import FoldSection from '../FoldSection';
 import { money, StatusPill, StepTracker, RequestSummary, ReceiptLinks, Chip, CountChip } from './SpendBits';
 
 const EMPTY = {
@@ -159,10 +161,10 @@ export default function ClubMoneyPanel({ club, clubId, spend, myMembership, acto
     <>
       {error && <p className="form-error">{error}</p>}
 
-      <section className="detail-section">
-        <h2>Club Finances</h2>
+      <FoldSection id="fin-overview" title="Club Finances">
         <p className="page-subtitle">
-          Your yearly amount from Student Government. Approved spending comes out of it.
+          Your {schoolYearLabel(currentSchoolYear())} amount from Student Government. Approved spending comes
+          out of it, and it resets every August.
         </p>
         <div className="money-big">
           <span className="money-big-num" style={left < 0 ? { color: 'var(--danger)' } : undefined}>
@@ -193,22 +195,25 @@ export default function ClubMoneyPanel({ club, clubId, spend, myMembership, acto
             );
           })}
         </div>
-      </section>
+      </FoldSection>
 
       {waiting.length > 0 && (
-        <section className="detail-section">
-          <h2>
-            Waiting for you <CountChip n={waiting.length} />
-          </h2>
+        <FoldSection
+          id="fin-waiting"
+          title={
+            <>
+              Waiting for you <CountChip n={waiting.length} />
+            </>
+          }
+        >
           <p className="page-subtitle">What the club needs to do next.</p>
           {waiting.map((r) => (
             <WaitingRow key={r.id} r={r} actor={actor} myMembership={myMembership} onError={setError} />
           ))}
-        </section>
+        </FoldSection>
       )}
 
-      <section className="detail-section">
-        <h2>Request spending</h2>
+      <FoldSection id="fin-request" title="Request spending">
         {canAct ? (
           <>
             <p className="page-subtitle">
@@ -374,10 +379,9 @@ export default function ClubMoneyPanel({ club, clubId, spend, myMembership, acto
               : 'Only the President or Treasurer can request spending.'}
           </p>
         )}
-      </section>
+      </FoldSection>
 
-      <section className="detail-section">
-        <h2>Your expenses</h2>
+      <FoldSection id="fin-requests" title="Your expenses">
         <p className="page-subtitle">Every request and where it is now.</p>
         {spend.length === 0 && <p className="empty-state">No spending requests yet.</p>}
         {spend.map((r) => (
@@ -398,7 +402,7 @@ export default function ClubMoneyPanel({ club, clubId, spend, myMembership, acto
             <ReceiptLinks requestId={r.id} count={r.receiptCount} />
           </div>
         ))}
-      </section>
+      </FoldSection>
     </>
   );
 }

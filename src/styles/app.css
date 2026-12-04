@@ -2740,11 +2740,15 @@ button.danger-button:hover { background: var(--danger); filter: brightness(1.1);
   .tab-bar {
     flex-wrap: nowrap;
     overflow-x: auto;
+    /* Side to side only: without this the bar could also scroll a few pixels up and
+       down (the tab underline sits 1px below it), so swipes wobbled vertically. */
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
   .tab-bar::-webkit-scrollbar { display: none; }
-  button.tab-btn { flex-shrink: 0; white-space: nowrap; padding: 0.7em 0.8em; }
+  button.tab-btn { flex-shrink: 0; white-space: nowrap; padding: 0.7em 0.8em; margin-bottom: 0; }
   .events-scope { overflow-x: auto; }
 
   /* --- Tables scroll inside their card instead of widening the page --- */
@@ -2868,7 +2872,12 @@ button.drag-handle:active { cursor: grabbing; }
 
 /* Club chat: reactions, announcement cards and polls (components/ClubChat.jsx).
    Everything uses the theme tokens (--gold is the accent, --ink/--white/--border flip in dark mode). */
-.club-chat-messages { max-height: 460px; padding-top: 2.4em; gap: 0.9em; }
+.club-chat-messages {
+  max-height: 460px; padding-top: 2.4em; gap: 1.1em;
+  /* Up and down only: no sideways scrolling or swiping, and scrolling past the
+     top/bottom of the chat doesn't drag the rest of the page. */
+  overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y;
+}
 .club-chat-row { position: relative; display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start; max-width: 80%; }
 .club-chat-row.mine { align-self: flex-end; align-items: flex-end; }
 .club-chat-row.wide { align-self: stretch; max-width: 100%; }
@@ -2881,20 +2890,20 @@ button.drag-handle:active { cursor: grabbing; }
 
 /* Reaction bar: appears above the message on hover (mouse) or after press-and-hold (touch). */
 .rx-bar {
-  position: absolute; bottom: calc(100% - 6px); left: 0; z-index: 5;
+  position: absolute; bottom: calc(100% - 6px); left: 0; z-index: 5; max-width: none;
   display: flex; gap: 2px; padding: 3px 5px;
   background: var(--white); border: 1px solid var(--border); border-radius: 999px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   opacity: 0; pointer-events: none; transform: translateY(4px);
   transition: opacity 0.12s, transform 0.12s;
 }
-.club-chat-row.mine .rx-bar { left: auto; right: 0; }
 @media (hover: hover) {
   .club-chat-hover:hover > .rx-bar, .club-chat-hover:focus-within > .rx-bar {
     opacity: 1; pointer-events: auto; transform: none; transition-delay: 0.25s;
   }
 }
 .rx-bar.open { opacity: 1; pointer-events: auto; transform: none; }
+.club-chat-row.mine .rx-bar { left: auto; right: 0; }
 button.rx-bar-btn {
   border: none; background: transparent; margin: 0; padding: 2px 5px; min-height: 0;
   font-size: 1.15rem; line-height: 1.3; border-radius: 999px; cursor: pointer; transition: transform 0.1s, background 0.1s;
@@ -2902,19 +2911,35 @@ button.rx-bar-btn {
 button.rx-bar-btn:hover { transform: scale(1.25); background: color-mix(in srgb, var(--gold) 15%, transparent); }
 button.rx-bar-btn.mine { background: color-mix(in srgb, var(--gold) 28%, transparent); }
 
-/* Reaction pills under a message, Discord-style. */
-.rx-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
-.club-chat-row.mine .rx-pills { justify-content: flex-end; }
+/* Reaction pills sit on the top edge of the message, starting from its outer side:
+   - other people's messages (left side): start at the left and go right
+   - your messages (right side): start at the right and go left
+   They can run past the bubble on short messages. Announcements and polls keep
+   them on the top-right corner (polls show the sender's name above the card on
+   the left). The reaction bar opens on the opposite side for your messages. */
+.rx-pills {
+  position: absolute; top: -23px; z-index: 3;
+  display: flex; flex-wrap: nowrap; gap: 4px; white-space: nowrap;
+}
+.club-chat-row:not(.mine) > .rx-pills { left: 8px; }
+.club-chat-row.mine > .rx-pills { right: 8px; flex-direction: row-reverse; }
+.club-chat-row.wide > .rx-pills,
+.club-chat-row.poll > .rx-pills { left: auto; right: 12px; flex-direction: row; }
+.club-chat-row.poll > .rx-pills { top: -6px; }
+/* Room above a message that has reactions, so its pills don't touch the message above. */
+.club-chat-row:has(> .rx-pills) { margin-top: 10px; }
 .rx-pill-wrap { position: relative; display: inline-flex; }
 button.rx-pill {
   display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 2px 9px; min-height: 0;
   border-radius: 999px; border: 1px solid transparent; cursor: pointer;
-  background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink);
+  /* Solid (not see-through) so the pill reads cleanly on top of the message. */
+  background: color-mix(in srgb, var(--ink) 9%, var(--white)); color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
   font-size: 0.82rem; font-weight: 600; line-height: 1.5;
   -webkit-touch-callout: none; user-select: none;
 }
-button.rx-pill:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); background: color-mix(in srgb, var(--ink) 11%, transparent); }
-button.rx-pill.mine { background: color-mix(in srgb, var(--gold) 22%, transparent); border-color: var(--gold); }
+button.rx-pill:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); background: color-mix(in srgb, var(--ink) 13%, var(--white)); }
+button.rx-pill.mine { background: color-mix(in srgb, var(--gold) 24%, var(--white)); border-color: var(--gold); }
 .rx-pill-emoji { font-size: 0.95rem; }
 .rx-who {
   position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 6; white-space: nowrap;
@@ -2922,10 +2947,15 @@ button.rx-pill.mine { background: color-mix(in srgb, var(--gold) 22%, transparen
   padding: 4px 9px; font-size: 0.78rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   opacity: 0; pointer-events: none; transition: opacity 0.12s;
 }
-.club-chat-row.mine .rx-who { left: auto; right: 0; }
+/* "Who reacted" opens toward the middle of the chat so it never runs off the edge. */
+.club-chat-row.mine .rx-who, .club-chat-row.wide .rx-who, .club-chat-row.poll .rx-who { left: auto; right: 0; }
 @media (hover: hover) { .rx-pill-wrap:hover .rx-who { opacity: 1; transition-delay: 0.3s; } }
 .rx-pill-wrap.show-who .rx-who { opacity: 1; }
 .club-chat-hover { -webkit-touch-callout: none; }
+/* Phones: double-tap a message to react; turn off double-tap zoom on messages. */
+@media (hover: none) {
+  .club-chat-hover { touch-action: manipulation; }
+}
 
 /* Announcement card posted into the chat. */
 .chat-announcement {
@@ -3010,23 +3040,25 @@ button.event-rsvp-btn:hover:not(:disabled) { background: color-mix(in srgb, var(
 button.event-rsvp-btn.going { background: var(--gold); border-color: var(--gold); color: #1e1e1c; }
 button.event-rsvp-btn.going:hover:not(:disabled) { filter: brightness(0.94); }
 button.event-rsvp-btn.waitlist { background: color-mix(in srgb, var(--gold) 35%, var(--white)); }
-.event-rsvp-count-wrap { position: relative; display: inline-flex; }
+.event-rsvp-count-wrap { display: contents; } /* lets the who's-going box drop onto its own line in the row */
 button.event-rsvp-count {
   display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0.3em 0.75em; min-height: 0;
   border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, currentColor 10%, transparent);
   color: inherit; font-size: 0.8rem; font-weight: 500; cursor: pointer;
 }
 button.event-rsvp-count:hover { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+/* Who's going: expands the event card with a box right under the RSVP buttons. */
 .event-who {
-  position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 200px; max-width: 280px;
-  max-height: 260px; overflow-y: auto; padding: 0.6em 0.8em;
-  background: var(--white); color: var(--ink); border: 1px solid var(--border); border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); text-align: left;
+  flex-basis: 100%;
+  max-height: 260px; overflow-y: auto; padding: 0.6em 0.8em; margin-top: 2px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 10px; color: inherit; text-align: left;
 }
 .event-who ul { list-style: none; margin: 0.2em 0 0.5em; padding: 0; }
 .event-who li { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 0.86rem; }
-.event-who-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.event-who-empty { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.event-who-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: inherit; opacity: 0.75; }
+.event-who-empty { margin: 0; font-size: 0.85rem; color: inherit; opacity: 0.75; }
 .event-who-check { color: var(--gold); }
 .event-card.is-cancelled, .event-list-card.is-cancelled { opacity: 0.75; }
 .event-card.is-cancelled h3, .event-list-card.is-cancelled h3 { text-decoration: line-through; }
@@ -3072,6 +3104,11 @@ label.event-capacity small { font-weight: 400; }
 .checkin-fullscreen-inner p { margin: 0; color: #555; }
 .checkin-fullscreen-inner img { width: min(70vh, 80vw); height: auto; }
 .checkin-fullscreen-count { font-weight: 700; font-size: 1.1rem; }
+@media (max-width: 760px) {
+  .checkin-fullscreen { background: #fff; padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
+  .checkin-fullscreen-inner { border-radius: 0; max-width: 100%; padding: 1em 0.5em; }
+  .checkin-fullscreen-inner img { width: min(86vw, 60vh); }
+}
 .checkin-result { max-width: 460px; margin: 3em auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.4em; }
 .checkin-result h1 { margin: 0.2em 0 0; }
 .checkin-result-icon.ok { color: var(--gold); }
@@ -3087,7 +3124,174 @@ label.event-capacity small { font-weight: 400; }
 .your-rsvp-main { flex: 1; min-width: 0; }
 .your-rsvp-title { font-weight: 700; color: var(--ink); text-decoration: none; }
 .your-rsvp-title:hover { text-decoration: underline; }
+/* The whole card opens the club, not just the title. */
+.your-rsvp { position: relative; cursor: pointer; }
+.your-rsvp-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.your-rsvp:hover { border-color: var(--gold); }
 @media (max-width: 760px) {
   .checkin-lists { grid-template-columns: minmax(0, 1fr); }
-  .event-who { max-width: 80vw; }
 }
+
+/* Expense history (club Finances tab). */
+.xh-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.6em 1.2em; }
+.xh-head h2 { margin-bottom: 0.1em; }
+.xh-head .page-subtitle { margin: 0; }
+.xh-year { margin: 0; min-width: 190px; }
+.xh-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 1em 0 0.4em; }
+.xh-sub { margin: 1.2em 0 0.4em; }
+.xh-filters {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6em 0.8em;
+  margin: 1.4em 0 0.6em; padding: 0.8em; border: 1px solid var(--border); border-radius: 12px;
+}
+.xh-filters label { margin: 0; }
+.xh-search { grid-column: 1 / -1; }
+.xh-search-box { position: relative; display: block; }
+.xh-search-box svg { position: absolute; left: 0.65em; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.xh-search-box input { padding-left: 2.1em; }
+.xh-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5em; margin: 0.4em 0 0.6em; font-weight: 600; }
+.xh-bar button { display: inline-flex; align-items: center; gap: 6px; }
+.xh-clear { margin-left: 0.8em; font-weight: 500; }
+.xh-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.xh-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 0.8em; align-items: center; padding: 0.65em 0.9em; }
+.xh-row + .xh-row { border-top: 1px solid var(--border); }
+.xh-row.denied { opacity: 0.6; }
+.xh-row.denied .xh-amount { text-decoration: line-through; }
+.xh-date { display: flex; flex-direction: column; font-weight: 600; font-size: 0.9rem; line-height: 1.2; }
+.xh-date small { font-weight: 500; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.xh-item { font-weight: 600; overflow-wrap: anywhere; }
+.xh-main .pw-sub { overflow-wrap: anywhere; }
+.xh-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.xh-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .xh-row { grid-template-columns: 52px minmax(0, 1fr); }
+  .xh-right { grid-column: 2; flex-direction: row; align-items: center; gap: 8px; }
+  .xh-filters { grid-template-columns: 1fr 1fr; }
+}
+
+/* Collapsible card sections (FoldSection): tap the title to fold the body away. */
+h2.fold-title { margin: 0; }
+button.fold-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6em; width: 100%;
+  margin: 0; padding: 0; min-height: 0; border: none; border-radius: 6px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+button.fold-toggle:hover { background: none; }
+.fold-label { display: inline-flex; align-items: center; gap: 0.4em; }
+.fold-chevron { flex-shrink: 0; color: var(--muted); transition: transform 0.18s; transform: rotate(-90deg); }
+.fold-section.open .fold-chevron { transform: none; }
+.fold-section:not(.open) { padding-bottom: 1.1em; }
+.fold-body { margin-top: 0.6em; }
+
+/* Themed form controls everywhere. The browser's own dropdown arrow and checkboxes
+   were drawn in the system colors (a white arrow box in dark mode, blue ticks).
+   Dropdowns get our own arrow in the theme's muted ink, and checkboxes, radio
+   buttons and sliders use the theme's accent color. The arrow rules are
+   !important so the page-specific "background:" rules above can't wipe them. */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  padding-right: 2.1em !important;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) !important;
+  background-position: calc(100% - 1.05em) 52%, calc(100% - 0.72em) 52% !important;
+  background-size: 0.34em 0.34em, 0.34em 0.34em !important;
+  background-repeat: no-repeat !important;
+  cursor: pointer;
+}
+select:not([multiple]):not([size]):hover,
+select:not([multiple]):not([size]):focus-visible {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--gold) 50%),
+    linear-gradient(135deg, var(--gold) 50%, transparent 50%) !important;
+}
+select::-ms-expand { display: none; }
+select option { background-color: var(--white); color: var(--ink); }
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--gold); }
+input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+
+/* File pickers ("Choose Files"): the browser's gray box becomes a themed pill
+   button, and the "No file chosen" text uses the muted ink color. */
+input[type="file"] { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+input[type="file"]::file-selector-button {
+  margin: 0 0.8em 0 0; padding: 0.4em 1.1em; min-height: 0;
+  border: 1.5px solid var(--gold); border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--ink);
+  font: inherit; font-weight: 600; cursor: pointer;
+  transition: background 0.15s;
+}
+input[type="file"]:hover::file-selector-button,
+input[type="file"]:focus-visible::file-selector-button { background: color-mix(in srgb, var(--gold) 28%, transparent); }
+input[type="file"]:disabled::file-selector-button { opacity: 0.5; cursor: not-allowed; }
+
+/* Events tab filters (EventFilters.jsx): search + date, on one line that wraps on phones. */
+.event-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin: 0.4em 0 0.9em; }
+.event-filters label { margin: 0; flex: 0 1 auto; }
+.event-filters select, .event-filters input[type="date"] { width: auto; }
+.event-filter-search { position: relative; flex: 1 1 220px !important; }
+.event-filter-search svg { position: absolute; left: 0.65em; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.event-filter-search input { padding-left: 2.1em; }
+button.event-filter-clear { display: inline-flex; align-items: center; gap: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Text boxes can only be stretched up and down, never sideways past their card. */
+textarea { resize: vertical; max-width: 100%; }
+
+/* Panels and plain cards get the News page's soft glow instead of a flat color:
+   a faint accent-to-gold wash plus a glow in one corner. Every 4th panel/card uses a
+   different corner and direction, so cards side by side never look identical. It uses
+   the News page's warm gold on every accent color, in light and dark mode. Themed
+   cards (card-theme-*) keep their own look. */
+:root {
+  /* The same warm gold as the News page, whatever accent color is picked. */
+  --glow-gold: rgba(201, 154, 60, 0.22);
+  --glow-accent: rgba(201, 154, 60, 0.14);
+  --wash-a: rgba(28, 61, 46, 0.05);
+  --wash-b: rgba(201, 154, 60, 0.08);
+}
+html[data-theme="dark"] {
+  --glow-gold: rgba(201, 154, 60, 0.2);
+  --glow-accent: rgba(201, 154, 60, 0.12);
+  --wash-a: rgba(201, 154, 60, 0.03);
+  --wash-b: rgba(201, 154, 60, 0.07);
+}
+.detail-section,
+.home-section,
+.club-card:not(.card-theme),
+.event-card:not(.card-theme),
+.event-list-card:not(.card-theme) {
+  background-image:
+    radial-gradient(circle at 100% 0%, var(--glow-gold), transparent 240px),
+    linear-gradient(135deg, var(--wash-a), var(--wash-b));
+  background-repeat: no-repeat;
+}
+.detail-section:nth-child(4n+2),
+.home-section:nth-child(4n+2),
+.club-card:not(.card-theme):nth-child(4n+2),
+.event-card:not(.card-theme):nth-child(4n+2),
+.event-list-card:not(.card-theme):nth-child(4n+2) {
+  background-image:
+    radial-gradient(circle at 0% 0%, var(--glow-accent), transparent 220px),
+    linear-gradient(225deg, var(--wash-a), var(--wash-b));
+}
+.detail-section:nth-child(4n+3),
+.home-section:nth-child(4n+3),
+.club-card:not(.card-theme):nth-child(4n+3),
+.event-card:not(.card-theme):nth-child(4n+3),
+.event-list-card:not(.card-theme):nth-child(4n+3) {
+  background-image:
+    radial-gradient(circle at 100% 100%, var(--glow-gold), transparent 200px),
+    linear-gradient(315deg, var(--wash-b), var(--wash-a));
+}
+.detail-section:nth-child(4n+4),
+.home-section:nth-child(4n+4),
+.club-card:not(.card-theme):nth-child(4n+4),
+.event-card:not(.card-theme):nth-child(4n+4),
+.event-list-card:not(.card-theme):nth-child(4n+4) {
+  background-image:
+    radial-gradient(circle at 0% 100%, var(--glow-gold), transparent 180px),
+    radial-gradient(circle at 100% 0%, var(--glow-accent), transparent 160px),
+    linear-gradient(45deg, var(--wash-a), var(--wash-b));
+}
+/* A panel inside a panel stays see-through, so the glow isn't doubled. */
+.detail-section .detail-section:nth-child(n) { background-image: none; }
+.tab-bar { background-image: linear-gradient(90deg, var(--wash-a), var(--wash-b)); }

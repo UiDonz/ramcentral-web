@@ -22,16 +22,19 @@ import { assertPermission, isStaff, canRequestSpending } from './rbac';
 import { logAudit } from './admin';
 import { fileToStoredDoc } from './clubPaperwork';
 import { DEFAULT_ALLOCATION, categoryOf } from '../data/moneyRules';
+import { inSchoolYear, currentSchoolYear } from '../data/schoolYear';
 
 const spendCol = () => collection(db, 'spendRequests');
 
 const byNewest = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
 
-// What a club has committed: everything not denied counts against its yearly
-// allocation, so the "left" number never lies about money already promised.
-export function committedAmount(list, exceptId) {
+// What a club has committed this school year: everything not denied counts
+// against its yearly allocation, so the "left" number never lies about money
+// already promised. Only the current school year counts (data/schoolYear.js),
+// so every club starts each year with its full allocation again.
+export function committedAmount(list, exceptId, year = currentSchoolYear()) {
   return list
-    .filter((r) => r.status !== 'denied' && r.id !== exceptId)
+    .filter((r) => r.status !== 'denied' && r.id !== exceptId && inSchoolYear(r, year))
     .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 }
 

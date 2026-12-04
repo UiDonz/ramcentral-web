@@ -17,7 +17,10 @@ export const DEFAULT_SETTINGS = {
   // Club calendar on the Clubs page: also show events from clubs you haven't joined.
   calendarAllClubs: false,
   // Events page: 'all' clubs or only 'mine'.
-  eventsScope: 'all'
+  eventsScope: 'all',
+  // Collapsible sections (components/FoldSection.jsx): { sectionId: false } for folded
+  // ones. Saved to the account so folds follow you to every device.
+  foldState: {}
 };
 export const HOME_SECTIONS = DEFAULT_SETTINGS.homeLayout;
 // A saved order from before every section could move (just myClubs/browseClubs) gets the
@@ -34,6 +37,7 @@ export function normalizeHomeLayout(saved) {
 export function mergeSettings(saved) {
   const merged = { ...DEFAULT_SETTINGS, ...(saved || {}) };
   merged.homeLayout = normalizeHomeLayout(merged.homeLayout);
+  if (!merged.foldState || typeof merged.foldState !== 'object') merged.foldState = {};
   // Migrates the old backgroundEnabled toggle so existing users keep their background.
   if (saved && saved.backgroundEnabled && !saved.backgroundMode) {
     merged.backgroundMode = 'fade';
