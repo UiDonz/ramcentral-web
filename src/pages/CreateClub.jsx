@@ -59,7 +59,7 @@ export default function CreateClub() {
     navigate(`/clubs/${clubId}`);
   }
   return (
-    <div className="page narrow">
+    <div className="page">
       <h1>Start a new club</h1>
       <p className="page-subtitle">
         You'll be the club's first officer (President) once it's approved. Your application goes to Staff's

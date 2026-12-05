@@ -17,7 +17,7 @@ import { reportMessage, REPORT_REASONS } from '../services/reports';
 
 // Club chat - rendered only for approved members (see ClubDetail.jsx). Besides plain
 // messages it shows:
-//  - Reactions: hover a message (press and hold on phones) for the reaction bar; reactions
+//  - Reactions: hover a message (double-tap on phones) for the reaction bar; reactions
 //    show as pills under the message with counts. Click a pill to add/remove yours, hover
 //    it (or press and hold) to see who reacted.
 //  - Announcement cards, posted automatically when an officer posts an announcement.
@@ -46,6 +46,26 @@ function useLongPress(onLongPress) {
     onContextMenu: (e) => {
       // Stops the phone's own long-press menu (copy/share) from covering the reaction bar.
       if (e.nativeEvent?.pointerType !== 'mouse') e.preventDefault();
+    }
+  };
+}
+
+const DOUBLE_TAP_MS = 300;
+
+// Double-tap a message to open the reaction bar on phones (like iMessage). Taps on buttons,
+// links or inputs inside the message don't count, so voting in a poll still works. Holding
+// a message keeps the phone's normal text selection, so people can still copy.
+function useDoubleTap(onDoubleTap) {
+  const last = useRef(0);
+  return (e) => {
+    if (e.target.closest('button, a, input, textarea, label')) return;
+    const now = Date.now();
+    if (now - last.current < DOUBLE_TAP_MS) {
+      last.current = 0;
+      e.preventDefault(); // stops the second tap from zooming or selecting text
+      onDoubleTap(e);
+    } else {
+      last.current = now;
     }
   };
 }
@@ -320,14 +340,14 @@ function PollComposer({ onCreate, onCancel }) {
 }
 
 function ChatRow({ m, me, children, onReact, openBarId, setOpenBarId }) {
-  const press = useLongPress(() => setOpenBarId(m.id));
+  const doubleTap = useDoubleTap(() => setOpenBarId(m.id));
   const mine = m.authorId === me.uid && m.type !== 'announcement';
   return (
     <div
       className={`club-chat-row${mine ? ' mine' : ''}${m.type === 'announcement' ? ' wide' : ''}${m.type === 'poll' ? ' poll' : ''}`}
       tabIndex={-1}
     >
-      <div className="club-chat-hover" {...press}>
+      <div className="club-chat-hover" onTouchEnd={doubleTap}>
         <ReactionBar
           message={m}
           me={me}

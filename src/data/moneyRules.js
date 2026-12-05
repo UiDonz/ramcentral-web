@@ -7,6 +7,7 @@ export const NEW_CLUB_ALLOCATION = 2500;
 export const DEFAULT_ALLOCATION = RETURNING_ALLOCATION;
 
 import { leadTimeWarning } from './eventRules';
+import { inSchoolYear, currentSchoolYear } from './schoolYear';
 
 // Spending over this needs the VP of Student Affairs to sign off too.
 export const VP_APPROVAL_OVER = 5000;
@@ -103,10 +104,11 @@ export function businessDaysBetween(from, to) {
 
 // What a club has used so far in each category (requests that were not
 // denied), so the yearly category limits can be checked and drawn as bars.
-export function categoryTotals(list, exceptId) {
+// Per-category totals for one school year (the category limits are per year).
+export function categoryTotals(list, exceptId, year = currentSchoolYear()) {
   const out = {};
   list.forEach((r) => {
-    if (r.status === 'denied' || r.id === exceptId) return;
+    if (r.status === 'denied' || r.id === exceptId || !inSchoolYear(r, year)) return;
     out[r.category] = (out[r.category] || 0) + (Number(r.amount) || 0);
   });
   return out;

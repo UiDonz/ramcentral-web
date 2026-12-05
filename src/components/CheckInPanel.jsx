@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { QrCode, Maximize2, RefreshCw, Lock, Download, X } from 'lucide-react';
 import {
@@ -178,7 +179,7 @@ export default function CheckInPanel({ event, onClose }) {
         </button>
       </div>
 
-      {fullScreen && qr && (
+      {fullScreen && qr && createPortal(
         <div className="checkin-fullscreen" role="dialog" aria-label="Check-in QR code" onClick={() => setFullScreen(false)}>
           <div className="checkin-fullscreen-inner" onClick={(e) => e.stopPropagation()}>
             <h2>{event.title}</h2>
@@ -189,7 +190,10 @@ export default function CheckInPanel({ event, onClose }) {
               Done
             </button>
           </div>
-        </div>
+        </div>,
+        // Rendered straight into <body> so it covers the whole screen, navbar included,
+        // instead of being trapped inside the event card.
+        document.body
       )}
     </div>
   );

@@ -79,7 +79,7 @@ export default function Settings() {
     }
   }
   return (
-    <div className="page narrow">
+    <div className="page">
       <h1>Settings</h1>
       <p className="page-subtitle">
         These preferences are saved to your account{profile?.name ? `, ${profile.name}` : ''} - they follow
