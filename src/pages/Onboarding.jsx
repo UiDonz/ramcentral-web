@@ -32,7 +32,7 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="page narrow">
+    <div className="page">
       <h1>Welcome{profile?.name ? `, ${profile.name.split(' ')[0]}` : ''}!</h1>
       <p className="page-subtitle">
         Two quick questions so we can suggest clubs that students in your major actually join. You can

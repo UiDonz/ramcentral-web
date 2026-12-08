@@ -77,6 +77,19 @@ membershipOf(clubId, request.auth.uid).status == 'approved';
 function onlyChanged(keys) {
 return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
 }
+// Staff chat mutes (services/moderation.js): chatMutes/{uid} holds { all: {until}, clubs: {clubId: {until}} }.
+// A muted person can still read, but can't send, react or vote in that club until it runs out.
+function isMutedIn(clubId) {
+let ref = /databases/$(database)/documents/chatMutes/$(request.auth.uid);
+let m = exists(ref) ? get(ref).data : {};
+let all = m.get('all', null);
+let club = m.get('clubs', {}).get(clubId, null);
+return (all != null && all.until > request.time) || (club != null && club.until > request.time);
+}
+// Staff removing a message: only the 'removed' field changes, so the original stays on record.
+function isStaffRemoval() {
+return isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['removed']);
+}
 // Only this person's own reactions.{uid} entry changed, with one reaction (iPhone-style).
 function isOwnReactionChange() {
 return onlyChanged(['reactions']) &&
@@ -246,10 +259,12 @@ allow update, delete: if isClubOfficer(clubId);
 match /messages/{messageId} {
 allow read: if isSignedIn();
 allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid &&
-(request.resource.data.get('type', 'text') in ['text', 'poll'] ||
+!('removed' in request.resource.data) &&
+((request.resource.data.get('type', 'text') in ['text', 'poll'] && !isMutedIn(clubId)) ||
 (request.resource.data.type == 'announcement' && isClubOfficer(clubId)));
-allow update: if isApprovedMember(clubId) &&
-(isOwnReactionChange() || isOwnVoteChange() || isPollOptionAdd() || isPollClose(clubId));
+allow update: if isStaffRemoval() ||
+(isApprovedMember(clubId) && !isMutedIn(clubId) &&
+(isOwnReactionChange() || isOwnVoteChange() || isPollOptionAdd() || isPollClose(clubId)));
 allow delete: if resource.data.get('type', 'text') == 'announcement' && isClubOfficer(clubId);
 }
 // --- clubs/{clubId}/expenses/{expenseId} ---
@@ -347,6 +362,23 @@ realMessage(request.resource.data.clubId, request.resource.data.messageId).autho
 == request.resource.data.messageAuthorId;
 allow read, update: if isStaff();
 allow delete: if false;
+}
+// --- moderation/{id} ---
+// Staff actions on a person's chat messages (removed message, warning, mute), written as a
+// notice the person sees and has to acknowledge. Only Staff create them; the person can read
+// their own and only ever set acknowledgedAt. Never deleted, so the history stays.
+match /moderation/{id} {
+allow read: if isStaff() || (isSignedIn() && resource.data.uid == request.auth.uid);
+allow create, update: if isStaff();
+allow update: if isSignedIn() && resource.data.uid == request.auth.uid &&
+request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acknowledgedAt']);
+allow delete: if false;
+}
+// --- chatMutes/{uid} ---
+// The person's active chat mutes, checked by isMutedIn() above. Staff write; the person can read theirs.
+match /chatMutes/{uid} {
+allow read: if isStaff() || isSelf(uid);
+allow write: if isStaff();
 }
 // --- auditLog/{id} ---
 // Written by every Staff-guarded mutation in services/admin.js and

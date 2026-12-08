@@ -22,7 +22,9 @@ import {
   setCampusBudget,
   getQuickStats
 } from '../services/admin';
-import { listenToOpenReports, resolveReport } from '../services/reports';
+import { listenToOpenReports } from '../services/reports';
+import ReportsPanel from '../components/ReportsPanel';
+import { groupReports } from '../services/moderation';
 import { listenToPendingTrips } from '../services/clubPaperwork';
 import { listenToAllSpend, allocationOf, committedAmount } from '../services/clubMoney';
 import { spendWarnings, categoryTotals, categoryOf } from '../data/moneyRules';
@@ -298,7 +300,7 @@ export default function AdminDashboard() {
     { id: 'approvals', label: 'Approvals', badge: pendingApprovalsTotal },
     { id: 'clubs', label: 'Clubs' },
     { id: 'finance', label: 'Finance', badge: financeWaiting },
-    { id: 'reports', label: 'Reports', badge: openReports.length },
+    { id: 'reports', label: 'Reports', badge: groupReports(openReports).length },
     { id: 'audit', label: 'Audit trail' }
   ];
 
@@ -502,40 +504,7 @@ export default function AdminDashboard() {
         </section>
       )}
 
-      {tab === 'reports' && (
-        <section className="detail-section">
-          <h2>Reported Messages</h2>
-          <p className="page-subtitle">
-            Club chat messages members have reported. Mark one reviewed once you've dealt with it, or
-            dismiss it if nothing's wrong - either way it leaves this list and is logged in the Audit Trail.
-          </p>
-          {openReports.length === 0 && <p className="empty-state">No open reports.</p>}
-          {openReports.map((r) => (
-            <div key={r.id} className="report-card">
-              <div className="report-card-meta">
-                <span className="badge">{r.reason}</span>
-                <Link to={`/clubs/${r.clubId}`}>{r.clubName || 'Club'}</Link>
-                <span>{formatWhen(r.createdAt)}</span>
-              </div>
-              <blockquote className="report-card-quote">{r.messageText}</blockquote>
-              <div className="report-card-people">
-                Sent by <strong>{r.messageAuthorName}</strong> &middot; reported by {r.reporterName}
-              </div>
-              <div className="form-actions">
-                <button onClick={() => handle(resolveReport, r.id, 'reviewed', actor, r)}>
-                  Mark reviewed
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => handle(resolveReport, r.id, 'dismissed', actor, r)}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {tab === 'reports' && <ReportsPanel reports={openReports} actor={actor} />}
 
       {tab === 'clubs' && (
         <section className="detail-section">

@@ -46,10 +46,10 @@ export default function RequestTrip() {
   }, [clubId, currentUser.uid]);
   const set = (k) => (e) =>
     setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-  if (!club || membership === undefined) return <div className="page narrow">Loading...</div>;
+  if (!club || membership === undefined) return <div className="page">Loading...</div>;
   if (!canViewClubFinances(membership?.role)) {
     return (
-      <div className="page narrow">
+      <div className="page">
         <h1>Request a trip</h1>
         <p className="form-error">
           Only a club's President or Treasurer can request a trip, because it includes an Expense
@@ -121,7 +121,7 @@ export default function RequestTrip() {
     }
   }
   return (
-    <div className="page narrow">
+    <div className="page">
       <h1>Request a trip</h1>
       <p className="page-subtitle">
         {club.name} &middot; off-campus trip. This goes to Staff for approval. Trip budgets are capped at $
