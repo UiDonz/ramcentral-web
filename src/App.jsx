@@ -8,6 +8,7 @@ import StaffRoute from './components/StaffRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import Sidebar from './components/Sidebar';
 import BackgroundLayer from './components/BackgroundLayer';
+import ModerationNotice from './components/ModerationNotice';
 import Login from './pages/Login';
 import Onboarding from './pages/Onboarding';
 import Signup from './pages/Signup';
@@ -75,6 +76,8 @@ function AppShell() {
     <>
       {/* Fixed behind the app; renders nothing unless the user turned on a background in Settings. */}
       <BackgroundLayer />
+      {/* A removed message, warning or mute from Staff the person hasn't seen yet. */}
+      <ModerationNotice />
       <div className={`app-shell${zoomIn ? ' app-zoom-in' : ''}`}>
       <Sidebar />
       <div className="app-main">

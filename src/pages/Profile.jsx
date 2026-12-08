@@ -39,7 +39,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="page narrow">
+    <div className="page">
       <div className="page-header">
         <h1>{profile?.name}</h1>
         {/* On phones the bottom bar has no room for Log out, so it lives here too. */}

@@ -1357,6 +1357,49 @@ html[data-theme="dark"] .category-dot {
   word-break: break-word;
 }
 .report-card-people { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.7em; }
+button.report-card-collapse {
+  margin: 0 0 0 auto; padding: 4px; min-height: 0; display: inline-flex;
+  border: none; background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer;
+}
+button.report-card-collapse:hover { color: var(--ink); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+button.report-card-collapse svg { transition: transform 0.15s; transform: rotate(-90deg); }
+button.report-card-collapse svg.open { transform: none; }
+.report-more { display: flex; justify-content: center; margin-top: 0.4em; }
+/* Reports: searchable club filter (ReportsPanel.jsx), drawn to match the dropdowns next to it. */
+.club-pick { position: relative; flex: 0 1 auto; }
+button.club-pick-btn {
+  font-family: 'Work Sans', sans-serif; font-size: 0.95rem; font-weight: 400; line-height: normal;
+  margin: 0; min-height: 0; width: auto; min-width: 130px; text-align: left; white-space: nowrap;
+  padding: 0.55em 2.1em 0.55em 0.7em; border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--white); color: var(--ink); cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 1.05em) 52%, calc(100% - 0.72em) 52%;
+  background-size: 0.34em 0.34em, 0.34em 0.34em; background-repeat: no-repeat;
+}
+button.club-pick-btn:hover, button.club-pick-btn.open {
+  background-color: var(--white); color: var(--ink);
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+}
+button.club-pick-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.club-pick-pop {
+  position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: max(100%, 240px); max-width: 80vw;
+  background: var(--white); color: var(--ink); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(20, 30, 24, 0.22); padding: 8px;
+}
+.club-pick-search { position: relative; display: block; margin: 0 0 10px; }
+.club-pick-search input { margin: 0; }
+.club-pick-search input:focus-visible { outline-offset: 1px; }
+.club-pick-search svg { position: absolute; left: 0.6em; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.club-pick-search input { padding: 0.45em 0.6em 0.45em 2em; font-size: 0.9rem; }
+.club-pick-pop ul { list-style: none; margin: 0; padding: 2px 0 0; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.club-pick-pop li button {
+  display: block; width: 100%; text-align: left; margin: 0; min-height: 0; padding: 0.45em 0.6em;
+  border: none; border-radius: 6px; background: transparent; color: var(--ink);
+  font-family: 'Work Sans', sans-serif; font-size: 0.9rem; font-weight: 400; cursor: pointer;
+}
+.club-pick-pop li button:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.club-pick-pop li button.sel { background: color-mix(in srgb, var(--gold) 24%, transparent); font-weight: 600; }
+.club-pick-none { padding: 0.45em 0.6em; font-size: 0.85rem; color: var(--muted); }
 
 /* --- Sprint 6: Clubs page tabs + All Farmingdale clubs (CampusDirectory.jsx) --- */
 .tab-bar { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 1em 0 0.6em; flex-wrap: wrap; }
@@ -2876,7 +2919,7 @@ button.drag-handle:active { cursor: grabbing; }
   max-height: 460px; padding-top: 2.4em; gap: 1.1em;
   /* Up and down only: no sideways scrolling or swiping, and scrolling past the
      top/bottom of the chat doesn't drag the rest of the page. */
-  overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y;
+  overflow-x: hidden; overscroll-behavior: contain;
 }
 .club-chat-row { position: relative; display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start; max-width: 80%; }
 .club-chat-row.mine { align-self: flex-end; align-items: flex-end; }
@@ -2891,7 +2934,7 @@ button.drag-handle:active { cursor: grabbing; }
 /* Reaction bar: appears above the message on hover (mouse) or after press-and-hold (touch). */
 .rx-bar {
   position: absolute; bottom: calc(100% - 6px); left: 0; z-index: 5; max-width: none;
-  display: flex; gap: 2px; padding: 3px 5px;
+  display: flex; padding: 3px 5px;
   background: var(--white); border: 1px solid var(--border); border-radius: 999px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   opacity: 0; pointer-events: none; transform: translateY(4px);
@@ -3295,3 +3338,74 @@ html[data-theme="dark"] {
 /* A panel inside a panel stays see-through, so the glow isn't doubled. */
 .detail-section .detail-section:nth-child(n) { background-image: none; }
 .tab-bar { background-image: linear-gradient(90deg, var(--wash-a), var(--wash-b)); }
+
+/* The reaction bar keeps the width of its six emojis and scrolls sideways to the "Report"
+   bubble at the end. The right edge fades while there's more to scroll to. */
+.rx-bar-scroll {
+  display: flex; align-items: center; gap: 2px;
+  max-width: var(--rx-bar-width, 212px); overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x;
+}
+.rx-bar-scroll::-webkit-scrollbar { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  /* Computer: show every emoji and Report at once. Phones keep the scrolling bar. */
+  .rx-bar-scroll { max-width: none; overflow: visible; }
+  .rx-bar-scroll.more { -webkit-mask-image: none; mask-image: none; }
+}
+.rx-bar-scroll.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+button.rx-bar-report {
+  flex-shrink: 0; margin: 0 2px 0 6px; padding: 0.2em 0.85em; min-height: 0;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger);
+  font-size: 0.8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; cursor: pointer;
+}
+button.rx-bar-report:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); }
+html[data-theme="dark"] button.rx-bar-report { color: #ff8a80; border-color: rgba(255, 138, 128, 0.5); background: rgba(255, 138, 128, 0.1); }
+
+/* A message Staff removed, and the notice a muted member sees instead of the message box. */
+.club-chat-removed { border: 1px dashed var(--border); background: transparent; }
+.club-chat-removed .club-chat-text { font-style: italic; color: var(--muted); }
+.club-chat-muted {
+  display: flex; flex-direction: column; gap: 0.2em; margin: 0.6em 0 0; padding: 0.75em 1em;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 8%, transparent); font-size: 0.88rem; color: var(--ink);
+}
+.club-chat-muted span { color: var(--muted); }
+
+/* Command Center > Reports (ReportsPanel.jsx): conversation, history and actions. */
+.mod-history { font-size: 0.84rem; margin: -0.3em 0 0.6em; }
+.mod-history strong { font-weight: 600; }
+button.mod-convo-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; margin-bottom: 0.4em; }
+button.mod-convo-toggle svg:last-child { transition: transform 0.15s; transform: rotate(-90deg); }
+button.mod-convo-toggle svg.open { transform: none; }
+.mod-convo { list-style: none; margin: 0 0 0.9em; padding: 0.4em 0; border: 1px solid var(--border); border-radius: 10px; max-height: 340px; overflow-y: auto; }
+.mod-convo li { padding: 0.45em 0.9em; border-left: 3px solid transparent; }
+.mod-convo li + li { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.mod-convo li.reported { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent); }
+.mod-convo li.removed p { text-decoration: line-through; opacity: 0.7; }
+.mod-convo-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; font-size: 0.78rem; color: var(--muted); }
+.mod-convo-who strong { color: var(--ink); font-size: 0.82rem; }
+.mod-convo-who .badge { margin: 0; }
+.mod-convo p { margin: 0.15em 0 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.mod-actions { display: flex; flex-direction: column; gap: 0.55em; padding-top: 0.8em; border-top: 1px solid var(--border); }
+.mod-actions label { margin: 0; }
+.mod-penalty { display: flex; flex-wrap: wrap; gap: 0.4em 1.2em; }
+.mod-mute { display: flex; flex-wrap: wrap; gap: 0.6em; }
+.mod-mute label { flex: 1 1 180px; }
+
+/* The notice a member gets about a Staff action (ModerationNotice.jsx). */
+.mod-notice-backdrop {
+  position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(10, 12, 14, 0.55);
+}
+.mod-notice {
+  width: min(460px, 100%); background: var(--white); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.4em 1.5em; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
+  display: flex; flex-direction: column; gap: 0.5em;
+}
+.mod-notice h2 { margin: 0; font-size: 1.2rem; }
+.mod-notice p { margin: 0; }
+.mod-notice blockquote { margin: 0.2em 0; padding: 0.5em 0.8em; border-left: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 7%, transparent); border-radius: 0 8px 8px 0; overflow-wrap: anywhere; }
+.mod-notice-icon { color: var(--danger); }
+.mod-notice-help { font-size: 0.85rem; color: var(--muted); }
+.mod-notice button { align-self: flex-start; margin-top: 0.4em; }

@@ -1,119 +1,223 @@
-# NewRamCentral - Web App Starter
-A working front-end + back-end scaffold for the NewRamCentral club-management app, built to match
-the ERD, use cases, and object model from your Sprint 5-7 documents. This is a **foundation**, not
-a finished product — it covers the core flows (auth, browse/join clubs, officer management,
-announcements, events) so your team can build the rest of your requirements on top of it.
-## Stack
-- **Frontend:** React 18 + Vite + React Router
-- **Backend:** Firebase (Firestore for data, Firebase Authentication for login)
-- No separate Node/Express server is needed — Firestore's security rules (`firestore.rules`) are
-your backend's authorization layer, and the Firebase SDK talks to Firestore directly from the
-browser.
-## What's built
-| Feature | Where |
+<p align="center">
+  <img src="public/logo.svg" alt="RamConnect logo" width="88" />
+</p>
+
+<h1 align="center">RamConnect</h1>
+
+<p align="center">
+  <b>Farmingdale State College's club platform, rebuilt.</b><br />
+  Find clubs, RSVP to events, chat with members, and run a club's money and paperwork, all in one place.
+</p>
+
+<p align="center">
+  <a href="https://bcs430-senior-project.web.app"><b>Open the live app →</b></a>
+  &nbsp;·&nbsp; <a href="USER_GUIDE.md">User guide</a>
+  &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/clubs.png" alt="The Clubs page" width="900" />
+</p>
+
+---
+
+## About
+
+RamConnect (formerly *NewRamCentral*) replaces **RamCentral**, the outdated system Farmingdale students and
+staff use to manage clubs. It was built by a team of five for **BCS 430, Senior Project** at Farmingdale
+State College.
+
+Students can find and join clubs that fit their major, RSVP to events and check in with a QR code, chat with
+their clubs, and follow campus news. Club officers can run everything from one club page: announcements,
+events, members and roles, budget requests and the required paperwork. Staff in the Office of Student
+Activities get a Command Center to approve clubs, money, rooms and trips, moderate chat and review an audit
+trail of every action.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/login.png" alt="Login" /><br /><sub><b>Sign in</b> with your Farmingdale email</sub></td>
+    <td width="50%"><img src="docs/screenshots/club-page.png" alt="Club page" /><br /><sub><b>Club page</b>: about, announcements and officer tools</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/events.png" alt="Events page" /><br /><sub><b>Events</b> across campus, with RSVP, spots left and members-only events</sub></td>
+    <td><img src="docs/screenshots/club-events.png" alt="Club events with who's going" /><br /><sub><b>Club events</b>: search and date filters, who's going</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/checkin.png" alt="QR check-in" /><br /><sub><b>QR check-in</b> with live attendance and an attendance download</sub></td>
+    <td><img src="docs/screenshots/chat.png" alt="Club chat" /><br /><sub><b>Club chat</b>: reactions, polls, announcement cards and Report</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/finances.png" alt="Club finances" /><br /><sub><b>Club finances</b>: yearly SGA budget and spending requests</sub></td>
+    <td><img src="docs/screenshots/expense-history.png" alt="Expense history" /><br /><sub><b>Expense history</b> by school year, with filters and Excel export</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/news.png" alt="News and campus calendar" /><br /><sub><b>News & campus calendar</b>, updated daily from farmingdale.edu</sub></td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings" /><br /><sub><b>Settings</b>: light/dark, accent colors, text size and background photos</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/command-center.png" alt="Command Center" /><br /><sub><b>Command Center</b> for Staff: stats, approvals and recent activity</sub></td>
+    <td><img src="docs/screenshots/moderation.png" alt="Reported messages" /><br /><sub><b>Chat moderation</b>: the conversation, the sender's history and actions</sub></td>
+  </tr>
+</table>
+
+<p align="center"><b>On phones</b></p>
+<p align="center">
+  <img src="docs/screenshots/phone-clubs.png" alt="Clubs on a phone" width="250" />
+  &nbsp;
+  <img src="docs/screenshots/phone-chat.png" alt="Club chat on a phone" width="250" />
+  &nbsp;
+  <img src="docs/screenshots/phone-events.png" alt="Events on a phone" width="250" />
+</p>
+
+## Features
+
+### For students
+- **Find clubs:** search and filter every active club, browse all 72 Farmingdale clubs, and get
+  recommendations based on what students in your major join.
+- **Join clubs:** join right away, or request to join clubs that need officer approval.
+- **Your Clubs page:** your clubs, your RSVPs, pending requests, recommendations and a club calendar, in an
+  order you can drag to rearrange.
+- **Events:** RSVP (or join the waitlist when an event is full), see who's going, and check in by scanning
+  the event's QR code. Past events stay on each club's page, labeled by semester.
+- **Club chat:** messages, reactions (hover on a computer, double-tap on a phone), polls, and announcement
+  cards. Report a message from the reaction bar.
+- **News & campus calendar:** Farmingdale news and events in one place, with a short daily summary.
+- **Make it yours:** light or dark mode, four accent colors, text size, and your own background photos. All
+  saved to your account.
+
+### For club officers
+- **Run the club page:** edit club info, post announcements (also shared in the chat) and create events with
+  a background, public or members-only visibility, and an optional spot limit.
+- **Check-in & attendance:** open check-in at the door, watch who's arrived, and download attendance.
+- **Members & roles:** approve members and assign President, Co-President, Vice President, Secretary,
+  Treasurer and Officer roles, each with its own permissions. Presidency can be handed off safely.
+- **Money:** see the club's yearly SGA budget (it resets every August), request spending, upload receipts,
+  track extra funds, and review the full expense history by school year, then export it to Excel.
+- **Paperwork:** new-club applications, constitution upload, re-registration, officer trainings, trip
+  requests and room bookings.
+
+### For Staff (Office of Student Activities)
+- **Command Center:** quick stats and one approval queue for new clubs, spending, budgets, rooms, trips and
+  Staff accounts.
+- **Clubs & money:** a master club directory, campus budget, per-club allocations and average attendance.
+- **Chat moderation:** each report shows the conversation around the message and the sender's history.
+  Staff can remove the message, warn the person, or mute them in one club or all clubs for 24 hours, 7 days
+  or 30 days. The person sees what happened and why.
+- **Audit trail:** every Staff action, with who did it and when.
+
+## Tech stack
+
+| Part | What we use |
 |---|---|
-| Sign up / log in | `src/pages/Signup.jsx`, `src/pages/Login.jsx` |
-| Browse clubs + "my clubs" | `src/pages/Home.jsx` |
-| Club detail: info, join/leave, announcements, events, member list | `src/pages/ClubDetail.jsx` |
-| Start a new club | `src/pages/CreateClub.jsx` |
-| Officer tools: edit club info, post announcements, create events, approve join requests, promote
-members to officer | inside `src/pages/ClubDetail.jsx` |
-| All-clubs events feed | `src/pages/Events.jsx` |
-| Profile / bio | `src/pages/Profile.jsx` |
-| Data access layer | `src/services/clubs.js`, `src/services/events.js` |
-| Security rules | `firestore.rules` |
-## What's intentionally NOT built yet (per the doc review)
-- **Real-time chat / WhatsApp integration** - your acceptance criteria mention this, but it's a
-large scope addition (see feedback above). The `chatEnabled` flag already exists on the club
-document so you can build this feature later without a schema change.
-- **MyFSC SSO** - this uses Firebase's own email/password auth as a placeholder. Swapping in real
-SSO later means adding a SAML/OIDC provider in the Firebase Auth console; the rest of the app
-doesn't need to change since it only depends on `auth.currentUser`.
-- **Push notifications** - would use Firebase Cloud Messaging (FCM); not wired up here.
-- **Club approval by Office of Student Affairs** - right now any signed-in user can create a club
-instantly. Add an `approvalStatus` field on the club doc and a rule restricting `status: active`
-writes to an `admin` role if you want to build this out.
-## Setup
-### 1. Create a Firebase project
-1. Go to [console.firebase.google.com](https://console.firebase.google.com) and create a new project.
-2. In **Build > Authentication**, click "Get started" and enable the **Email/Password** sign-in
-method.
-3. In **Build > Firestore Database**, click "Create database" and start in **production mode**
-(the rules in this repo will handle security, not the default "test mode" rules).
-4. In **Project settings > General**, scroll to "Your apps", click the web icon (`</>`), register
-an app (nickname doesn't matter), and copy the `firebaseConfig` values it shows you.
-### 2. Configure this project
+| Front end | React 18, Vite, React Router, Lucide icons |
+| Back end | Firebase Authentication and Cloud Firestore, protected by role-based security rules |
+| Hosting | Firebase Hosting |
+| Campus news | A GitHub Actions job that runs daily, reads farmingdale.edu (Node.js + Cheerio) and writes a summary with the Claude API |
+| Extras | `qrcode` for check-in codes, `write-excel-file` for Excel exports |
+
+There's no separate server. The app talks to Firestore directly, and `firestore.rules` decides who can read
+and change what, so every permission (like "only the Treasurer can log an expense") is enforced by the
+database, not just hidden in the app.
+
+## Getting started
+
+### 1. Set up Firebase
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. Turn on **Authentication → Email/Password**.
+3. Create a **Firestore database** in production mode.
+4. In **Project settings → Your apps**, add a web app and copy its config values.
+
+### 2. Configure and run
 ```bash
-cp .env.example .env
+git clone https://github.com/UiDonz/ramcentral-web.git
+cd ramcentral-web
+npm install             # then create a .env file (below)
+npm run dev             # opens on http://localhost:5173
 ```
-Paste the values from step 1.4 into `.env`. Every value is required.
-### 3. Install and run
-```bash
-npm install
-npm run dev
+
+Create a file named `.env` in the project folder with these values from your Firebase web app. It's
+ignored by git, so your keys never get committed:
 ```
-Visit the local URL it prints (usually `http://localhost:5173`). Create an account through the
-signup page - that also creates your `users/{uid}` document in Firestore.
-### 4. Deploy your security rules and indexes
-The app will not work correctly against a freshly created Firestore database until the rules and
-indexes in this repo are deployed (a bare "production mode" database rejects all reads/writes by
-default).
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
+
+### 3. Deploy
 ```bash
-npm install -g firebase-tools # one-time
+npm install -g firebase-tools
 firebase login
-firebase use --add # pick your project, give it an alias like "default"
-firebase deploy --only firestore:rules,firestore:indexes
+firebase use --add                              # pick your project
+firebase deploy --only firestore                # security rules + indexes
+npm run build && firebase deploy --only hosting # the web app
 ```
-If you use a feature that needs an index this repo didn't anticipate, Firestore will throw an
-error in your browser console containing a direct link to create that exact index - click it,
-approve it in the console, and retry.
-### 5. Deploy the web app itself (optional, once you're ready to share a live link)
-```bash
-npm run build
-firebase deploy --only hosting
+
+### 4. Campus news (optional)
+`.github/workflows/scrape-news.yml` runs `scripts/scrape-news.js` every day and can also be started by hand
+from the **Actions** tab. Add two repository secrets for it:
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: a Firebase service account key (as JSON)
+- `ANTHROPIC_API_KEY`: used to write the daily summary
+
+### Staff accounts
+Everyone signs up as a student. Someone who signs up as Staff is held as a request until an existing Staff
+member approves it in the Command Center. For the very first Staff account, set `role: "faculty"` on that
+user's document in Firestore.
+
+## Project structure
+
 ```
+ramcentral-web/
+├── src/
+│   ├── pages/          one file per page (Home, ClubDetail, Events, News, AdminDashboard, Settings…)
+│   ├── components/     shared pieces (ClubChat, EventRsvp, CheckInPanel, ReportsPanel, money/, paperwork/…)
+│   ├── services/       all Firestore reads and writes (clubs, events, messaging, moderation, clubMoney…)
+│   ├── data/           fixed rules and lists (money rules, school year, card themes, Farmingdale clubs…)
+│   ├── context/        signed-in user and settings
+│   └── styles/app.css  the whole design system, light and dark
+├── scripts/            the campus news scraper
+├── firestore.rules     who can read and write what
+├── firestore.indexes.json
+└── docs/screenshots/   the images in this README
+```
+
 ## Data model
-Collections map onto your ERD like this:
-- `users/{uid}` - one doc per person (student or faculty), keyed by Firebase Auth uid. Holds
-`ramId`, `name`, `email`, `role`, `bio`.
-- `clubs/{clubId}` - one doc per club: `name`, `description`, `category`, `meetingTimes`,
-`contactInfo`, `requiresApproval`, `status`, `memberCount`.
-- `clubs/{clubId}/members/{uid}` - the join table between users and clubs (your ERD's implicit
-"is a member of" / "manages" relationships). Holds `role` (`member` / `officer` / `president`)
-and `status` (`pending` / `approved`). **This is where "officer-ness" lives** - a user can be
-`member` in one club and `president` in another, matching your Officer entity's composite
-`RAMID + ClubID` key.
-- `clubs/{clubId}/announcements/{id}` - officer-authored posts.
-- `events/{eventId}` - `clubId`, `title`, `description`, `location`, `dateTime`, `attendeeCount`.
-- `events/{eventId}/attendees/{uid}` - RSVPs.
-## Known simplifications worth mentioning in your next report
-- `memberCount` is stored directly on the club doc and incremented/decremented in application code
-(see `services/clubs.js`) rather than computed live, matching your existing data dictionary - but
-it's technically a derived value, so note that as a deliberate simplification.
-- Member display names are resolved with one Firestore read per member when a club page loads.
-This is fine at club-sized scale (tens to low hundreds of members) but wouldn't scale to a
-campus-wide roster without denormalizing the name onto the membership doc.
-## Sprint 4: Roles, Club Lifecycle, Messaging, Settings &amp; Admin Tools
-Sprint 4 replaced the flat "member vs. officer" permission model above with a full club-scoped
-role hierarchy and gave the app its first Staff-only surface.
-| Feature | Where |
+
+| Collection | What it holds |
 |---|---|
-| Role hierarchy + permission helpers (President/Co-President/VP/Secretary/Treasurer/Officer/Member)
-| `src/services/rbac.js` |
-| Presidency transfer, pending-approval club lifecycle | `src/services/clubs.js`,
-`src/pages/CreateClub.jsx` |
-| Club Finances (budget requests, expense ledger) &amp; Room/Logistics booking, RBAC-gated on the club
-page | `src/pages/ClubDetail.jsx` |
-| Per-club instant messaging | `src/components/ClubChat.jsx`, `src/services/messaging.js` |
-| Staff/Super Admin Command Center: approval queue, master club directory, campus budget, audit trail
-| `src/pages/AdminDashboard.jsx`, `src/services/admin.js` |
-| Per-user appearance settings (theme, accent color, text size) &amp; Home layout reordering |
-`src/pages/Settings.jsx`, `src/services/settings.js`, `src/context/SettingsContext.jsx` |
-**New Firestore collections/fields:** `auditLog`, `budgetRequests`, `roomBookings`,
-`clubs/{clubId}/expenses`, `clubs/{clubId}/messages`, plus additive fields on existing docs
-(`clubs/{clubId}.budgetReceived`/`budgetSpent`, `users/{uid}.settings`). No breaking changes to
-any existing collection - every addition is either a new collection or a new optional field.
-**Security:** every RBAC check added this sprint exists both client-side (`services/rbac.js`, for
-a fast, friendly `403 Forbidden: ...` message) and server-side (`firestore.rules`, the real
-enforcement boundary a client can never bypass) - see the Sprint 4 plan's Issue #51 for the exact
-rule functions.
+| `users/{uid}` | Profile, role (student or faculty) and settings |
+| `clubs/{clubId}` | Club info, status, budget and member counts |
+| `clubs/{clubId}/members/{uid}` | Membership and the person's role in that club |
+| `clubs/{clubId}/messages` | Chat messages, reactions, polls and announcement cards |
+| `clubs/{clubId}/announcements`, `expenses`, `paperwork`, `trainings` | Club content and records |
+| `events/{eventId}` and `attendees/{uid}` | Events, RSVPs, waitlist and check-ins |
+| `spendRequests`, `budgetRequests` | Club money requests and their approval steps |
+| `tripRequests`, `roomBookings`, `reregistrations` | Club paperwork for Staff to approve |
+| `messageReports`, `moderation`, `chatMutes` | Chat reports and Staff actions |
+| `schoolNews`, `academicCalendar`, `campusDigest` | Campus news from the daily scraper |
+| `auditLog` | Every Staff action |
+
+## What's next
+
+- Farmingdale (MyFSC) single sign-on
+- Email and push notifications
+- Direct messages and public member profiles
+- Tiered Staff/Admin permissions and graduate eligibility tracking
+- Automated tests for the app and the security rules
+- A dedicated mobile app
+
+## Team
+
+| Name | Role |
+|---|---|
+| Donovin Bermudez | Back end · Scrum lead |
+| Farzaan Patwary | UX/UI design · Front-end development |
+| Faisal Aman | Front-end & back-end design · Testing |
+| Joel Saravia | Documentation & UX · Back-end development |
+| Christopher Romero | Back-end development · Security rules |
+
+<sub>BCS 430 Senior Project · Farmingdale State College · Fall 2026. Screenshots use sample data.</sub>

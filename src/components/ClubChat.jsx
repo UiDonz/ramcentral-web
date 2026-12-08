@@ -14,6 +14,7 @@ import {
   POLL_MAX_OPTIONS
 } from '../services/messaging';
 import { reportMessage, REPORT_REASONS } from '../services/reports';
+import { listenToMyMutes, activeMute, untilText } from '../services/moderation';
 
 // Club chat - rendered only for approved members (see ClubDetail.jsx). Besides plain
 // messages it shows:
@@ -22,6 +23,9 @@ import { reportMessage, REPORT_REASONS } from '../services/reports';
 //    it (or press and hold) to see who reacted.
 //  - Announcement cards, posted automatically when an officer posts an announcement.
 //  - Polls: the poll button next to the message box; tap an option to vote.
+//  - Report: the last bubble in the reaction bar (scroll the bar to reach it).
+//  - Moderation: messages Staff removed show "Message removed by Staff", and a muted
+//    member sees why and until when instead of the message box (services/moderation.js).
 // clubName is only used to label reports for Staff (Issue #60).
 const LONG_PRESS_MS = 450;
 
@@ -75,11 +79,23 @@ function whoText(names) {
   return `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`;
 }
 
-function ReactionBar({ message, me, onReact, open }) {
+// The bar keeps the width of the six emojis and scrolls sideways; a "Report" bubble sits at
+// the end when this message can be reported. Muted members only get the Report bubble.
+function ReactionBar({ message, me, onReact, open, onReport, canReact = true }) {
   const mine = myReaction(message, me.uid);
+  // "more" = there's something past the right edge, so the edge fades as a hint to scroll.
+  const [more, setMore] = useState(false);
+  const scrollRef = useRef(null);
+  const check = () => {
+    const el = scrollRef.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  };
+  useEffect(check, [onReport, canReact]);
+  if (!canReact && !onReport) return null;
   return (
     <div className={`rx-bar${open ? ' open' : ''}`} role="toolbar" aria-label="React to this message">
-      {REACTIONS.map((r) => (
+      <div className={`rx-bar-scroll${more ? ' more' : ''}`} ref={scrollRef} onScroll={check}>
+      {canReact && REACTIONS.map((r) => (
         <button
           key={r.key}
           type="button"
@@ -92,6 +108,12 @@ function ReactionBar({ message, me, onReact, open }) {
           {r.emoji}
         </button>
       ))}
+      {onReport && (
+        <button type="button" className="rx-bar-report" onClick={() => onReport(message)}>
+          Report
+        </button>
+      )}
+      </div>
     </div>
   );
 }
@@ -339,9 +361,19 @@ function PollComposer({ onCreate, onCancel }) {
   );
 }
 
-function ChatRow({ m, me, children, onReact, openBarId, setOpenBarId }) {
+function ChatRow({ m, me, children, onReact, openBarId, setOpenBarId, onReport, canReact }) {
   const doubleTap = useDoubleTap(() => setOpenBarId(m.id));
   const mine = m.authorId === me.uid && m.type !== 'announcement';
+  if (m.removed) {
+    return (
+      <div className={`club-chat-row${mine ? ' mine' : ''}`}>
+        <div className="club-chat-message club-chat-removed">
+          <span className="club-chat-author">{m.authorName}</span>
+          <p className="club-chat-text">Message removed by Staff</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={`club-chat-row${mine ? ' mine' : ''}${m.type === 'announcement' ? ' wide' : ''}${m.type === 'poll' ? ' poll' : ''}`}
@@ -352,10 +384,18 @@ function ChatRow({ m, me, children, onReact, openBarId, setOpenBarId }) {
           message={m}
           me={me}
           open={openBarId === m.id}
+          canReact={canReact}
           onReact={(msg, key) => {
             setOpenBarId(null);
             onReact(msg, key);
           }}
+          onReport={
+            onReport &&
+            ((msg) => {
+              setOpenBarId(null);
+              onReport(msg);
+            })
+          }
         />
         {children}
       </div>
@@ -381,6 +421,16 @@ export default function ClubChat({ clubId, clubName, uid, name, isOfficer }) {
   const [reason, setReason] = useState(REPORT_REASONS[0]);
   const [reportedIds, setReportedIds] = useState(new Set());
   const [reportNotice, setReportNotice] = useState('');
+  // Staff mutes (services/moderation.js): while one applies to this club the member can
+  // read but not send, react or vote. Re-checked every minute so it lifts on its own.
+  const [mutes, setMutes] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => (uid ? listenToMyMutes(uid, setMutes) : undefined), [uid]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+  const mute = activeMute(mutes, clubId, now);
 
   useEffect(() => {
     const unsub = listenToClubMessages(
@@ -451,8 +501,12 @@ export default function ClubChat({ clubId, clubName, uid, name, isOfficer }) {
     }
   }
 
+  // Who can report what: not your own messages, not announcement cards, and not twice.
+  const canReport = (m) => m.authorId !== uid && m.type !== 'announcement' && !reportedIds.has(m.id);
+
+  // Under a message: the report form once "Report" is picked in the reaction bar, or a
+  // small "Reported" label after it's sent.
   function reportControls(m) {
-    // You can't report your own message, or an officer's announcement card.
     if (m.authorId === uid || m.type === 'announcement') return null;
     if (reportedIds.has(m.id)) return <span className="club-chat-reported">Reported</span>;
     if (reportingId === m.id) {
@@ -474,11 +528,7 @@ export default function ClubChat({ clubId, clubName, uid, name, isOfficer }) {
         </div>
       );
     }
-    return (
-      <button type="button" className="link-button club-chat-report-btn" onClick={() => setReportingId(m.id)}>
-        Report
-      </button>
-    );
+    return null;
   }
 
   return (
@@ -488,7 +538,16 @@ export default function ClubChat({ clubId, clubName, uid, name, isOfficer }) {
         {error && <p className="form-error">{error}</p>}
         {!loading && !error && messages.length === 0 && <p className="empty-state">No messages yet - say hello.</p>}
         {messages.map((m) => (
-          <ChatRow key={m.id} m={m} me={me} onReact={handleReact} openBarId={openBarId} setOpenBarId={setOpenBarId}>
+          <ChatRow
+            key={m.id}
+            m={m}
+            me={me}
+            onReact={handleReact}
+            openBarId={openBarId}
+            setOpenBarId={setOpenBarId}
+            canReact={!mute}
+            onReport={canReport(m) ? (msg) => setReportingId(msg.id) : null}
+          >
             {m.type === 'announcement' ? (
               <AnnouncementCard message={m} />
             ) : m.type === 'poll' && m.poll ? (
@@ -512,7 +571,13 @@ export default function ClubChat({ clubId, clubName, uid, name, isOfficer }) {
           {reportNotice}
         </p>
       )}
-      {composingPoll ? (
+      {mute ? (
+        <div className="club-chat-muted" role="status">
+          <strong>You're muted in this chat until {untilText(mute)}.</strong>
+          <span>Reason: {mute.reason}</span>
+          <span>You can still read messages. Questions? Contact the Office of Student Activities.</span>
+        </div>
+      ) : composingPoll ? (
         <PollComposer
           onCancel={() => setComposingPoll(false)}
           onCreate={async (poll) => {
